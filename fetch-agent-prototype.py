@@ -12,6 +12,7 @@ the Secret Santa draw, and emergency replanning when reality changes.
 import os
 import random
 import re
+import time
 from datetime import datetime
 from uuid import uuid4
 
@@ -128,7 +129,8 @@ def normalize_text(text):
 
 def parse_preferences(text):
     """Likes/dislikes with negation: 'doesn't like competitive' -> dislike."""
-    t = " " + normalize_text(text).lower() + " "
+    # "new party" is a reset intent, not a taste for party games.
+    t = " " + normalize_text(text).lower().replace("new party", "new gathering") + " "
     likes, dislikes = [], []
     for kw, tag in PREF_VOCAB:
         start = 0
@@ -171,6 +173,25 @@ def explicit_current_players(text):
     return None
 
 
+_DUR = (r"(?:(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)"
+        r"(?:\s*(?:and\s*)?(\d+)\s*(?:minutes?|mins?|分钟))?"
+        r"|(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|分钟))")
+
+
+def _dur_minutes(m):
+    if m.group(1) is not None:
+        return int(round(float(m.group(1)) * 60)) + int(m.group(2) or 0)
+    return int(round(float(m.group(3))))
+
+
+def duration_minutes(text):
+    """Unified duration parser: '1 hour 30 minutes'/'1小时30分钟' -> 90,
+    '90 minutes' -> 90, '2 hours' -> 120. Used for BOTH the initial
+    duration and remaining time, so the two can never disagree."""
+    m = re.search(_DUR, normalize_text(text).lower())
+    return _dur_minutes(m) if m else None
+
+
 def parse_party(text):
     """Deterministic tool: extract structured party conditions (EN + basic 中文)."""
     text = normalize_text(text)
@@ -183,24 +204,14 @@ def parse_party(text):
     else:
         # "2 friends dropped out" is a dropout count, NOT the party size.
         m = re.search(
-            r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|人|位)"
+            r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|个人|人|位)"
             r"(?!\s*(?:dropped|cancelled|canceled|can't come|cannot come|"
             r"not coming|不来了|走了|临时不来))", t)
         if m:
             out["players"] = max(2, min(40, int(m.group(1))))
-    # Mixed duration first: "1 hour 30 minutes" / "1小时30分钟" = 90 min.
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)\s*(?:and\s*)?"
-                  r"(\d+)\s*(?:minutes?|mins?|分钟)", t)
-    if m:
-        out["hours"] = max(0.5, min(10.0, float(m.group(1)) + int(m.group(2)) / 60))
-    else:
-        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)", t)
-        if m:
-            out["hours"] = max(0.5, min(10.0, float(m.group(1))))
-        else:
-            m = re.search(r"(\d+)\s*(?:minutes?|mins?|分钟)", t)
-            if m:
-                out["hours"] = max(0.5, int(m.group(1)) / 60)
+    mins = duration_minutes(text)
+    if mins:
+        out["hours"] = max(0.5, min(10.0, mins / 60))
     m = (re.search(r"\$\s*(\d+(?:\.\d+)?)", t)
          or re.search(r"(?:每人|人均)\s*(\d+(?:\.\d+)?)", text)
          or re.search(r"(\d+(?:\.\d+)?)\s*(?:each|per person)", t))
@@ -211,7 +222,8 @@ def parse_party(text):
          or re.search(r"(\d+|[两二三四五])\s*个?新手", text))
     if m:
         out["beginners"] = WORD_NUM.get(m.group(1), None) or int(m.group(1))
-    elif re.search(r"beginner|新手", t):
+    elif re.search(r"beginner|新手", t) and not re.search(
+            r"no beginners?|没有新手|无新手", t):
         out["beginners"] = 1
     out["likes"], out["dislikes"] = parse_preferences(text)
     out["phone_only"] = bool(re.search(
@@ -229,20 +241,33 @@ def parse_party(text):
     return out
 
 
-PHYSICAL_EQUIP = re.compile(
-    r"cards?|paper|board|printed|manual|kits?|biscuits|wrapped gifts|chips|pens")
+PHONE_OK = re.compile(
+    r"^(?:free\s+)?(?:smartphones?|phones?(?:\s+(?:timer|app))?|mobile|"
+    r"browser|app|nothing|timer|voice(?:\s+chat)?|slides?)$")
 
 
 def phone_playable(equip):
-    """Truly playable with only a phone: no physical props required, unless
-    a phone/app/browser alternative is listed (e.g. 'cards or free app')."""
-    e = equip.lower()
-    if not re.search(r"phone|browser|app|nothing|timer|voice", e):
-        return False  # PC/console-only games aren't phone-playable either
-    if not PHYSICAL_EQUIP.search(e):
-        return True
-    return bool(re.search(r"\bor\b[^/]*(?:app|browser|phone)|"
-                          r"(?:app|browser|phone)[^/]*\bor\b", e))
+    """Truly playable with ONLY a phone.
+
+    Equipment strings list alternatives separated by '/' or 'or'
+    ('TV / phone app', 'cards or free app' -> playable via the phone
+    alternative) and required combos separated by '+'/'and'
+    ('TV + phones' -> needs a TV too, NOT phone-only playable).
+    A game qualifies iff at least one alternative needs nothing
+    beyond a phone/browser/app/voice.
+    """
+    e = equip.lower().strip()
+    for alt in re.split(r"/|\bor\b", e):
+        parts = [p.strip() for p in re.split(r"\+|\band\b", alt) if p.strip()]
+        if parts and all(PHONE_OK.match(p) for p in parts):
+            return True
+    return False
+
+
+def phone_native(equip):
+    """Designed for phones/browser only - prioritized under phone_only."""
+    return bool(re.search(r"phones?\s*/\s*browser|browser\s*/\s*phones?|"
+                          r"^phones?$|^browser$", equip.lower().strip()))
 
 
 def pick_games(party, slot_minutes=40, limit=5, exclude=()):
@@ -265,6 +290,8 @@ def pick_games(party, slot_minutes=40, limit=5, exclude=()):
                 score -= 80  # effectively excluded when alternatives exist
         if party.get("phone_only"):
             score += 30  # already hard-filtered to phone-playable above
+            if phone_native(equip):
+                score += 25  # phones/browser-only games first
         if party.get("beginners"):
             score += 20 if diff == "easy" else (-25 if diff == "hard" else -5)
             if "beginners" in tags:
@@ -372,14 +399,12 @@ def dropout_count(text):
 
 
 def minutes_left_in(text):
-    """'only 90 minutes left' / '只剩90分钟' -> 90, or None."""
-    m = re.search(
-        r"(?:only|just|剩下?|只有)\s*(?:have|got|left)?\s*(\d+(?:\.\d+)?)\s*"
-        r"(hours?|hrs?|小时|minutes?|mins?|分钟)", normalize_text(text).lower())
-    if not m:
-        return None
-    val = float(m.group(1))
-    return int(val * 60) if m.group(2) in ("hour", "hours", "hr", "hrs", "小时") else int(val)
+    """Remaining time via the SAME duration parser as initial duration:
+    'only 1 hour 30 minutes left' / '只剩1小时30分钟' -> 90, or None."""
+    t = normalize_text(text).lower()
+    m = (re.search(r"(?:only|just|剩下?|只有)\s*(?:have|got)?\s*" + _DUR, t)
+         or re.search(_DUR + r"\s*(?:left|remaining)\b", t))
+    return _dur_minutes(m) if m else None
 
 
 def replan(text, party, state_applied=False):
@@ -441,18 +466,41 @@ def replan(text, party, state_applied=False):
 
 # --- Multi-turn session state, keyed by sender address (in-memory) ---
 SESSION_STATE = {}
+SESSION_TTL_SECONDS = 6 * 3600  # a party older than this is a new party
+
+RESET_RE = re.compile(
+    r"start over|new party|reset everything|"
+    r"forget (?:the )?(?:previous|last|old) plan|"
+    r"重新开始|创建新的聚会|新的聚会|新聚会|重置", re.I)
+NO_GIFT_RE = re.compile(
+    r"no gift exchange|no secret santa|不要礼物交换|取消礼物交换|"
+    r"没有礼物交换|不要抽签|取消抽签", re.I)
+CONSOLE_BACK_RE = re.compile(
+    r"(?:have|got) (?:a |the )?(?:console|tv|switch) again|"
+    r"console is back|有主机了|有游戏机了|有电视了|不再只有手机|"
+    r"not phone[- ]only anymore", re.I)
+NO_BEGINNERS_RE = re.compile(r"no beginners?|没有新手|无新手", re.I)
 
 
-def update_state(sender, text):
+def update_state(sender, text, now=None):
     """Merge this turn's parsed changes into the sender's party state.
 
     Explicit current count wins; dropouts subtract from the STORED count;
     new explicit values override; likes/dislikes/phone/names accumulate.
+    Reset intents ("start over", 重新开始...) and stale sessions (>6h)
+    clear memory first; removal intents ("no gift exchange",
+    "we have a console again", "no beginners") drop single constraints.
     Returns the merged party dict.
     """
     text = normalize_text(text)
+    now = time.time() if now is None else now
+    state = SESSION_STATE.get(sender, {})
+    if state.get("_ts") and now - state["_ts"] > SESSION_TTL_SECONDS:
+        state = {}  # last party is long over; don't inherit its constraints
+    if RESET_RE.search(text):
+        state = {}
+    SESSION_STATE[sender] = state
     parsed = parse_party(text)
-    state = SESSION_STATE.setdefault(sender, {})
     prev_players = state.get("players")
     explicit = explicit_current_players(text)
     dropped = dropout_count(text)
@@ -496,6 +544,15 @@ def update_state(sender, text):
         if parsed["names"] != state.get("names"):
             state.pop("draw", None)  # roster changed: redraw next time
         state["names"] = parsed["names"]
+    # Constraint removal beats anything parsed/merged above.
+    if NO_GIFT_RE.search(text):
+        state.pop("names", None)
+        state.pop("draw", None)
+    if CONSOLE_BACK_RE.search(text):
+        state["phone_only"] = False
+    if NO_BEGINNERS_RE.search(text):
+        state["beginners"] = 0
+    state["_ts"] = now
     return state
 
 
@@ -509,6 +566,8 @@ def tool_results(text, sender=None):
     text = normalize_text(text)
     if sender is not None:
         party = dict(update_state(sender, text))
+        party.pop("_ts", None)
+        party.pop("draw", None)  # internal; draw reported separately below
         state_applied = True
     else:
         party = parse_party(text)

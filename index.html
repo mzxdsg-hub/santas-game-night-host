@@ -212,13 +212,13 @@ const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,te
 /* ---------- Pure logic (also exercised by headless tests) ---------- */
 function parseInput(text){
   text=text.replace(/[’‘]/g,"'").replace(/[“”]/g,'"'); /* curly quotes from phone keyboards */
-  const t=" "+text.toLowerCase()+" ";
+  const t=" "+text.toLowerCase().replace(/new party/g,"new gathering")+" "; /* reset intent, not a taste */
   const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],dislikes:[],phoneOnly:false,names:[]};
   /* Unit validated: "only 90 minutes" / "只剩90分钟" is time, never players. */
   let m=t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)\b/)
     ||t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?)\s*(\d+)\b(?!\s*(?:minutes?|mins?|hours?|hrs?|dollars?|bucks?|%))/)
     ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))/)
-    ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
+    ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|个人|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
   if(m)out.players=Math.max(2,Math.min(40,+m[1]));
   m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)\s*(?:and\s*)?(\d+)\s*(?:minutes?|mins?|分钟)/);
   if(m)out.hours=Math.max(0.5,Math.min(10,+m[1]+ +m[2]/60)); /* "1 hour 30 minutes" = 90 */
@@ -232,7 +232,7 @@ function parseInput(text){
   if(/online|线上|远程|discord|zoom/.test(t))out.online=true;
   m=t.match(/(\d+|one|two|three|four|five)\s*beginners?/)||text.match(/(\d+|[两二三四五])\s*个?新手/);
   if(m)out.beginners=WORDNUM[m[1]]||+m[1]||0;
-  else if(/beginner|新手|没玩过/.test(t))out.beginners=1;
+  else if(/beginner|新手|没玩过/.test(t)&&!/no beginners?|没有新手|无新手/.test(t))out.beginners=1;
   const NEG=/(\bdoesn't\b|\bdoes not\b|\bdon't\b|\bdo not\b|\bdidn't\b|\bnot\b|\bno\b|\bnever\b|\bhates?\b|\bdislikes?\b|\bavoid\b|\bisn't into\b|\baren't into\b|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)/;
   for(const[kw,tag]of[["co-op","co-op"],["coop","co-op"],["cooperative","co-op"],["合作","co-op"],["party","party"],["派对","party"],["competitive","competitive"],["对抗","competitive"],["竞争","competitive"],["video","video"],["电子游戏","video"],["switch","video"],["board","board"],["桌游","board"],["strategy","strategy"],["策略","strategy"],["trivia","trivia"],["drawing","drawing"],["画画","drawing"]]){
     let idx=0;
@@ -252,11 +252,16 @@ function parseInput(text){
   return out;
 }
 function phonePlayable(equip){
-  const e=equip.toLowerCase();
-  if(!/phone|browser|app|nothing|timer|voice/.test(e))return false; /* PC/console-only isn't phone-playable */
-  if(!/cards?|paper|board|printed|manual|kits?|biscuits|wrapped gifts|chips|pens/.test(e))return true;
-  return /\bor\b[^/]*(?:app|browser|phone)|(?:app|browser|phone)[^/]*\bor\b/.test(e); /* e.g. "cards or free app" */
+  /* Alternatives split by "/" or "or" ("TV / phone app", "cards or free app"
+     -> playable via phone); required combos split by "+"/"and"
+     ("TV + phones" -> needs a TV too, NOT phone-only playable). */
+  const OK=/^(?:free\s+)?(?:smartphones?|phones?(?:\s+(?:timer|app))?|mobile|browser|app|nothing|timer|voice(?:\s+chat)?|slides?)$/;
+  return equip.toLowerCase().trim().split(/\/|\bor\b/).some(alt=>{
+    const parts=alt.split(/\+|\band\b/).map(s=>s.trim()).filter(Boolean);
+    return parts.length&&parts.every(p=>OK.test(p));
+  });
 }
+function phoneNative(equip){return /phones?\s*\/\s*browser|browser\s*\/\s*phones?|^phones?$|^browser$/.test(equip.toLowerCase().trim());}
 function scoreGame(g,p,slotMins){
   if(p.players<g.minP||p.players>g.maxP)return -999;
   if(p.online&&!g.tags.includes("online"))return -999; /* hard: must work online */
@@ -265,7 +270,7 @@ function scoreGame(g,p,slotMins){
   let s=50;
   for(const l of p.likes||[])if(g.tags.includes(l)||g.type===l)s+=18;
   for(const d of p.dislikes||[])if(g.tags.includes(d)||g.type===d)s-=80; /* excluded when alternatives exist */
-  if(p.phoneOnly)s+=30; /* already hard-filtered to phone-playable */
+  if(p.phoneOnly){s+=30;if(phoneNative(g.equipment))s+=25;} /* hard-filtered; phones/browser-only first */
   if(p.beginners>0)s+=g.difficulty==="easy"?20:g.difficulty==="hard"?-25:-5;
   if(g.tags.includes("beginners"))s+=p.beginners>0?10:2;
   if(g.mins<=slotMins)s+=15-Math.abs(g.mins-slotMins)*0.2;else s-=(g.mins-slotMins)*1.2; /* prefer fitting the slot */
