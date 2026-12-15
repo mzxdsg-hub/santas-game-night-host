@@ -94,7 +94,7 @@ input[type="checkbox"]:checked{background:#ffd97a;border-color:#ffd97a}
 input[type="checkbox"]:checked::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #081f16;border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
 input[type="checkbox"]:disabled{opacity:.45;cursor:default}
 input[type="number"]{background:#00000040;border:1px solid #ffffff2b;border-radius:8px;color:#fff8ec}
-input[type="number"]:focus{border-color:#ffd97a;outline:none}
+input[type="number"]:focus{border-color:#ffd97a}
 .chip input[type="number"]{background:transparent;border:0}
 /* hero grouping */
 .quick-label{font-size:.8rem;color:#cfc7ae;margin:16px 0 2px;letter-spacing:.04em}
@@ -146,6 +146,19 @@ input[type="number"]:focus{border-color:#ffd97a;outline:none}
  *,*::before,*::after{transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
  #trace li{opacity:1}
 }
+
+/* ===== UI tail fixes ===== */
+.badge{text-wrap:balance}
+.preset{gap:6px}
+.chip-val{display:inline-flex;align-items:baseline;justify-content:center}
+.budget-table td:last-child,.budget-table th:last-child{white-space:nowrap;font-variant-numeric:tabular-nums}
+.receiver{min-height:3.2rem;display:flex;align-items:center;justify-content:center;text-align:center}
+@media(max-width:640px){
+ .presets{grid-auto-rows:1fr}
+ .budget-table td,.budget-table th{padding:7px 2px}
+ .budget-table td:last-child,.budget-table th:last-child{padding-right:4px}
+ .chip .chip-val input{width:3.4ch}
+}
 </style></head>
 <body><div class="snow"></div><main>
 <div class="top"><span>🎄 Santa's Game Night Host</span><span><a href="#console">My plan</a> · <a href="https://github.com/mzxdsg-hub/santas-game-night-host">GitHub</a></span></div>
@@ -174,14 +187,14 @@ input[type="number"]:focus{border-color:#ffd97a;outline:none}
 <div class="chips">
 <span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <input id="cPlayers" type="number" min="2" max="40"> players</span>
 <span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> <input id="cHours" type="number" min="0.5" max="10" step="0.5"> hours</span>
-<span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> $<input id="cBudget" type="number" min="0" max="500"> / person</span>
+<span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> <span class="chip-val">$<input id="cBudget" type="number" min="0" max="500"></span> / person</span>
 <span class="chip"><button id="cMode" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> In person</button></span>
 </div>
 <p class="quick-label">Quick start:</p>
 <div class="presets">
-<button class="preset" data-preset="family">👨‍👩‍👧 Family Christmas</button>
-<button class="preset" data-preset="friends">🎮 Friends game night</button>
-<button class="preset" data-preset="office">🏢 Office party</button>
+<button class="preset" data-preset="family"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Family Christmas</button>
+<button class="preset" data-preset="friends"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59c-.006.052-.01.101-.017.152C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258-.007-.05-.011-.1-.017-.151A4 4 0 0 0 17.32 5z"/></svg> Friends game night</button>
+<button class="preset" data-preset="office"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/><path d="M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2"/><path d="M10 6h4"/><path d="M10 10h4"/><path d="M10 14h4"/><path d="M10 18h4"/></svg> Office party</button>
 <button class="preset" data-preset="online"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Online</button>
 </div>
 <button class="btn" id="planBtn">Plan my night 🎅</button>
@@ -210,7 +223,7 @@ input[type="number"]:focus{border-color:#ffd97a;outline:none}
 </div>
 
 <div class="card"><h2>💰 Budget</h2><p class="sub" id="budgetSub"></p><div id="bars"></div>
-<table><thead><tr><th>✓</th><th>Shopping list</th><th>Qty</th><th>$ each</th><th>Line</th></tr></thead><tbody id="shopBody"></tbody></table>
+<table class="budget-table"><thead><tr><th>✓</th><th>Shopping list</th><th>Qty</th><th>$ each</th><th>Line</th></tr></thead><tbody id="shopBody"></tbody></table>
 <p id="shopTotal"></p></div>
 
 <div class="card" id="santaCard"><h2>🎁 Secret Santa — private reveal</h2>
