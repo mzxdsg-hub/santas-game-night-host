@@ -1,31 +1,58 @@
 # Santa's Game Night Host
 
-An agent you hire to plan your whole Christmas game night. Tell it how many
-players, how long, your budget per person, online or in person, and what your
-group already plays — it hands back a minute-by-minute run sheet, 2–3 game
-picks that fit your group, a Secret Santa draw, a shopping/snack list inside
-budget, and a backup plan if a game flops.
+**You bring the friends. I'll run the night.**
 
-Built for the Merry Shipmas Fetch.ai / ASI:One challenge ("Build an AI Agent
-That Gets Hired").
+An AI host you hire to run your whole Christmas game night — not just plan
+it. Describe your group in one sentence ("6 friends, starts 7pm, 3 hours,
+$15 each, in person, we love co-op and party games, two beginners, Secret
+Santa: Ann, Ben, Cara, Dan") and it commits to the schedule, the games, the
+budget and the draw — then hosts live and replans when reality happens:
+two people drop out, time runs short, a game falls flat.
+
+Built for the Merry Shipmas Fetch.ai / ASI:One challenge
+("Build an AI Agent That Gets Hired").
+
+## What it does
+
+- **One-sentence intake** — natural language (English + basic 中文) parsed
+  into players, duration, budget, start time, online/in-person, beginners,
+  tastes and Secret Santa names. Scenario presets: family, friends, office,
+  online.
+- **Real game library** — 40 games (party / board / video / co-op) scored
+  deterministically by player count, slot length, tastes, beginners and
+  online play, each pick with a "why this fits" explanation and a Swap
+  button for the next-best option.
+- **Interactive run sheet** — timeline with clock times, blocks that sum
+  exactly to your night, per-block game cards you can swap without
+  regenerating everything.
+- **Exact budget** — snacks/drinks/prize/reserve bars summing to the cent,
+  editable shopping checklist with over-budget warning. $0 works too
+  (potluck mode). Gift budget stays personal, separate from party budget.
+- **Private Secret Santa** — no public pair list: each person taps Reveal,
+  confirms it's them, and sees only their receiver. Reshuffle anytime.
+- **Live hosting mode** — round display, countdown timer (pause/resume),
+  two-team scoreboard, and emergency buttons: *2 people dropped* /
+  *Only 90 min left* / *Game is boring* deterministically replan the
+  remaining night — completed blocks kept, games re-filtered for the new
+  group size, remaining time rescaled exactly, Secret Santa impact flagged.
+- **Share it** — copy a share link (plan encoded in the URL), download a
+  calendar `.ics`, or copy a ready-to-send invitation card.
 
 ## How it works
 
-- Runs as a Fetch.ai Agentverse Hosted Agent implementing the Agent Chat
-  Protocol (ACP), discoverable and usable inside ASI:One.
-- Deterministic tools do the real work before the model writes anything:
-  - `plan_numbers` parses party size, duration and budget, computes the total
-    budget and a minute-by-minute block schedule.
-  - `secret_santa_draw` executes the draw itself (nobody draws themselves).
-- The ASI:One model (injected by Agentverse as `ASI1_BASE_URL` /
-  `ASI1_API_KEY`, no key needed) turns those tool results into the run sheet
-  and picks games that fit the group.
+The model understands, recommends and explains; deterministic tools do the
+computing — game-library scoring, exact schedule/budget math, the draw, and
+emergency replanning. The web demo runs the same tools client-side in your
+browser; the full conversational agent runs as a Fetch.ai Agentverse Hosted
+Agent implementing the Agent Chat Protocol (ACP), discoverable and usable
+inside ASI:One. Agentverse injects the model credentials
+(`ASI1_BASE_URL` / `ASI1_API_KEY`), so no key is needed.
 
 ## Try it now (no setup — the agent is already live)
 
-**Fastest: the live demo page** —
-<https://mzxdsg-hub.github.io/santas-game-night-host/> plans a night in
-your browser in 10 seconds, no account needed.
+**Fastest: the live demo** —
+<https://mzxdsg-hub.github.io/santas-game-night-host/> — describe your
+night, hit **Plan my night**, then **Start hosting**. No account needed.
 
 **Full agent on ASI:One (about 1 minute):**
 
@@ -34,11 +61,10 @@ your browser in 10 seconds, no account needed.
    `@santas-game-night-ho`) and open the agent. It is already hosted on
    Agentverse (Active, ASI Available) — you do **not** need to create
    your own agent or paste any code.
-3. Send: `6 people, 3 hours, $15 each, in person. We love Hades and party
-   games. Secret Santa: Ann, Ben, Cara, Dan`
-4. You should get back a minute-by-minute run sheet, game picks, a
-   Secret Santa draw where nobody draws themselves, and a shopping list
-   inside the $90 budget.
+3. Send: `6 friends, starts 7pm, 3 hours, $15 each, in person, we love
+   co-op and party games, two beginners, Secret Santa: Ann, Ben, Cara, Dan`
+4. Mid-night, try: `Help — 2 people dropped and we only have 90 minutes
+   left` and watch it replan the rest of the night.
 
 ## Self-host (developers only)
 
@@ -49,7 +75,7 @@ your browser in 10 seconds, no account needed.
 
 ## Why hire it
 
-Planning a game night means juggling player counts, game lengths, budgets and
-a gift draw across five group chats. This agent does that coordination in one
-ASI:One conversation and commits to a concrete plan instead of a list of
-options.
+Planning a game night means juggling player counts, game lengths, budgets
+and a gift draw across five group chats — and re-juggling when someone
+cancels at 6:45. This agent takes that job: one sentence in, a night that
+runs itself out. You bring the friends. It runs the night.
