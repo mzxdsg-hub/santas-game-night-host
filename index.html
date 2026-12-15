@@ -1,18 +1,54 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Santa's Game Night Host — hire an agent to plan your Christmas game night</title>
-<style>body{font-family:system-ui,sans-serif;margin:0;background:#0e2a1f;color:#f5f1e6}main{max-width:720px;margin:auto;padding:48px 20px}h1{font-size:2.2rem;line-height:1.15}.card{background:#ffffff14;border:1px solid #ffffff2a;border-radius:16px;padding:18px;margin:18px 0}code{color:#ffd97a}a.btn{display:inline-block;background:#c0392b;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600}li{margin:.4em 0}</style></head>
-<body><main><p>🎄 Merry Shipmas · Fetch.ai track</p>
+<title>Santa's Game Night Host — try the live demo</title>
+<style>body{font-family:system-ui,sans-serif;margin:0;background:#0e2a1f;color:#f5f1e6}main{max-width:760px;margin:auto;padding:40px 20px 64px}h1{font-size:2.2rem;line-height:1.15}.card{background:#ffffff14;border:1px solid #ffffff2a;border-radius:16px;padding:18px;margin:18px 0}code{color:#ffd97a}a.btn,button{display:inline-block;background:#c0392b;color:#fff;padding:12px 20px;border:0;border-radius:999px;text-decoration:none;font-weight:700;cursor:pointer;font-size:1rem}button.secondary{background:#f5f1e6;color:#0e2a1f}label{display:block;margin:12px 0 4px;font-weight:600}input,select{width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff18;color:#fff;font-size:1rem}select option{color:#111}li{margin:.4em 0}#out{display:none;white-space:pre-wrap;line-height:1.55}.steps li{margin:.7em 0}</style></head>
+<body><main><p>🎄 Merry Shipmas · Fetch.ai track · live demo</p>
 <h1>Santa's Game Night Host</h1>
-<p>Hire an agent to plan your whole Christmas game night: tell it how many players, how long, your budget, and what your group already plays — it hands back a minute-by-minute run sheet.</p>
-<div class="card"><strong>You get</strong><ul>
+<p>No setup needed. Plan a night right here in 10 seconds, or hire the full agent on ASI:One.</p>
+
+<div class="card"><h2>▶ Try it now (no account, no install)</h2>
+<label>Players</label><input id="players" type="number" value="6" min="2" max="30">
+<label>Hours</label><input id="hours" type="number" value="3" min="1" max="8" step="0.5">
+<label>Budget per person ($)</label><input id="budget" type="number" value="15" min="0" max="200">
+<label>Secret Santa names (comma separated, optional)</label><input id="names" value="Ann, Ben, Cara, Dan">
+<p><button onclick="plan()">Plan my game night</button></p>
+<div id="out" class="card"></div></div>
+
+<div class="card"><h2>🤖 Hire the full agent on ASI:One (1 minute)</h2>
+<ol class="steps">
+<li>Open <a href="https://asi1.ai/" style="color:#ffd97a">asi1.ai</a> and sign in.</li>
+<li>Search for <code>Santa's Game Night Host</code> (handle <code>@santas-game-night-ho</code>) and open the agent.</li>
+<li>Paste this message and send:</li>
+</ol>
+<p><code id="prompt">6 people, 3 hours, $15 each, in person. We love Hades and party games. Secret Santa: Ann, Ben, Cara, Dan</code></p>
+<p><button class="secondary" onclick="navigator.clipboard.writeText(document.getElementById('prompt').textContent);this.textContent='Copied ✓'">Copy the test message</button>
+<a class="btn" href="https://asi1.ai/">Open ASI:One</a></p>
+<p><small>The hosted agent is already live on Agentverse (Active, ASI Available) — you do NOT need to create your own agent or paste any code. That part of the README is only for developers who want to self-host.</small></p></div>
+
+<div class="card"><strong>What you get</strong><ul>
 <li>A minute-by-minute schedule for the night</li>
 <li>2–3 game picks that actually fit your group size</li>
 <li>A Secret Santa draw (nobody draws themselves)</li>
 <li>A shopping &amp; snack list inside your budget</li>
 <li>A backup plan if a game flops</li></ul></div>
-<div class="card"><strong>Example</strong>
-<p><code>"6 people, 3 hours, $15 each, in person. We love Hades and party games."</code></p>
-<p>→ Warm-up party game, co-op main event, Secret Santa reveal at hour two, snacks mapped to breaks, backup game ready.</p></div>
-<p><a class="btn" href="https://asi1.ai/">Chat with the agent on ASI:One</a></p>
-<p><small>Built for Merry Shipmas (Dec 13–20). Agent link goes live on Day 1.</small></p>
-</main></body></html>
+<p><small>Built for Merry Shipmas (Dec 13–20), Fetch.ai challenge. Code: <a href="https://github.com/mzxdsg-hub/santas-game-night-host" style="color:#ffd97a">github.com/mzxdsg-hub/santas-game-night-host</a></small></p>
+</main>
+<script>
+function plan(){
+ const p=+document.getElementById('players').value||6, h=+document.getElementById('hours').value||3, b=+document.getElementById('budget').value||15;
+ const names=document.getElementById('names').value.split(',').map(s=>s.trim()).filter(Boolean);
+ const total=p*b, mins=Math.round(h*60);
+ const warm=Math.max(15,Math.round(mins*0.15)), main=Math.round(mins*0.45), reveal=Math.max(15,Math.round(mins*0.15)), finale=Math.max(0,mins-warm-main-reveal-10);
+ let t=0; const seg=(label,d)=>{const s=t;t+=d;return `${s}–${t} min · ${label}`};
+ let lines=[`🎄 Your ${p}-player, ${h}-hour night (budget $${total} total)`,'',
+ seg('Arrive, snacks out, warm-up party game (Just One)',warm),
+ seg('Main event — co-op / party favourite for '+p+' players (Codenames teams)',main),
+ seg('Break + Secret Santa reveal',reveal),
+ seg('Finale — quick rematch or Hades run relay, loser washes up',finale),
+ '','🛒 Shopping (inside $'+total+'): snacks $'+Math.round(total*0.4)+', drinks $'+Math.round(total*0.35)+', small prize $'+Math.max(0,total-Math.round(total*0.4)-Math.round(total*0.35))];
+ if(names.length>1){let pool=[...names],draw=[],ok=false;
+  while(!ok){pool=[...names].sort(()=>Math.random()-.5);ok=pool.every((n,i)=>n!==names[i]);}
+  lines.push('','🎁 Secret Santa draw:');names.forEach((n,i)=>lines.push(`  ${n} → ${pool[i]}`));}
+ lines.push('','Want game picks matched to what your group loves? Hire the full agent on ASI:One above.');
+ const out=document.getElementById('out');out.style.display='block';out.textContent=lines.join('\n');
+}
+</script></body></html>

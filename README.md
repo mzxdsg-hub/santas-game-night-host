@@ -21,14 +21,31 @@ That Gets Hired").
   `ASI1_API_KEY`, no key needed) turns those tool results into the run sheet
   and picks games that fit the group.
 
-## Run / test
+## Try it now (no setup — the agent is already live)
+
+**Fastest: the live demo page** —
+<https://mzxdsg-hub.github.io/santas-game-night-host/> plans a night in
+your browser in 10 seconds, no account needed.
+
+**Full agent on ASI:One (about 1 minute):**
+
+1. Open [asi1.ai](https://asi1.ai/) and sign in.
+2. Search for **Santa's Game Night Host** (handle
+   `@santas-game-night-ho`) and open the agent. It is already hosted on
+   Agentverse (Active, ASI Available) — you do **not** need to create
+   your own agent or paste any code.
+3. Send: `6 people, 3 hours, $15 each, in person. We love Hades and party
+   games. Secret Santa: Ann, Ben, Cara, Dan`
+4. You should get back a minute-by-minute run sheet, game picks, a
+   Secret Santa draw where nobody draws themselves, and a shopping list
+   inside the $90 budget.
+
+## Self-host (developers only)
 
 1. Create a Hosted Agent on [Agentverse](https://agentverse.ai/).
 2. Paste `fetch-agent-prototype.py` into the editor and start the agent.
 3. Enable the Agent Chat Protocol so it is discoverable on
    [ASI:One](https://asi1.ai/).
-4. Try: `6 people, 3 hours, $15 each, in person. We love Hades and party
-   games. Secret Santa: Ann, Ben, Cara, Dan`
 
 ## Why hire it
 
