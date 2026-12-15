@@ -223,9 +223,19 @@ function parseInput(text){
     ||t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?)\s*(\d+)\b(?!\s*(?:minutes?|mins?|hours?|hrs?|dollars?|bucks?|%))/)
     ||t.match(/(?:we have|there are|have|got)\s*(\d+)\s*(?:players|people|friends|guests)\s*(?:left|remaining)\b(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)/)
     ||t.match(/(\d+)\s*(?:players|people|guests)\s*(?:left|remaining)\b(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)/)
-    ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))/)
-    ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|个人|人|位|名)(?!\s*(?:dropped|left|cancelled|canceled|走了|不来了))/)||t.match(/(?:for|with)\s+(\d+)\b/);
-  if(m)out.players=Math.max(2,Math.min(40,+m[1]));
+    ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))/);
+  if(m)out.players=Math.max(2,Math.min(40,+m[1])); /* explicit now/remaining wins */
+  else if(m=t.match(/(?<!走了|离开了|不来了)(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|个人|人|位|名)(?!\s*(?:dropped|left|cancelled|canceled|走了|不来了))/)||t.match(/(?:for|with)\s+(\d+)\b/)){
+    /* Single message with BOTH initial count and dropout:
+       "started with 8 players, but 2 left" / "原来8人，走了2个人" -> 6. */
+    let stated=Math.max(2,Math.min(40,+m[1]));
+    const clean=t.replace(/(?:we have|there are|have|got)?\s*\d+\s*(?:players|people|guests)\s*(?:left|remaining)\b(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)/g," ")
+                 .replace(/(?:we have|there are|have|got)\s*\d+\s*friends\s*(?:left|remaining)\b(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)/g," ");
+    const dm=clean.match(/(\d+|one|two|three|four)\s*(?:people|friends|guests|players|人)?\s*(?:dropped|left|cancelled|canceled|can't come|cannot come|not coming|不来了|走了|临时不来)/)
+      ||text.match(/(?:走了|离开了|不来了|临时不来)\s*(\d+|[两二三四])\s*(?:个人|人|位)?/);
+    if(dm)stated=Math.max(2,stated-(WORDNUM[dm[1]]||+dm[1]||0));
+    out.players=stated;
+  }
   m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)\s*(?:and\s*)?(\d+)\s*(?:minutes?|mins?|分钟)/);
   if(m)out.hours=Math.max(0.5,Math.min(10,+m[1]+ +m[2]/60)); /* "1 hour 30 minutes" = 90 */
   else if(m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)/)||t.match(/(\d+(?:\.\d+)?)\s*h\b/))out.hours=Math.max(0.5,Math.min(10,+m[1]));

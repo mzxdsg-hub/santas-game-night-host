@@ -218,11 +218,19 @@ def parse_party(text):
     else:
         # "2 friends dropped out" is a dropout count, NOT the party size.
         m = re.search(
+            r"(?<!走了)(?<!离开了)(?<!不来了)"
             r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|个人|人|位)"
             r"(?!\s*(?:dropped|left|cancelled|canceled|can't come|cannot come|"
             r"not coming|不来了|走了|临时不来))", t)
         if m:
-            out["players"] = max(2, min(40, int(m.group(1))))
+            stated = max(2, min(40, int(m.group(1))))
+            # Single message with BOTH an initial count and a dropout:
+            # "started with 8 players, but 2 left" / "原来8人，走了2个人"
+            # -> 6. (Explicit now/remaining counts above still win.)
+            dropped = dropout_count(text)
+            if dropped:
+                stated = max(2, stated - dropped)
+            out["players"] = stated
     mins = duration_minutes(text)
     if mins:
         out["hours"] = max(0.5, min(10.0, mins / 60))
@@ -557,6 +565,13 @@ def update_state(sender, text, now=None):
     dropped = dropout_count(text)
     if explicit:
         state["players"] = explicit
+    elif (dropped is not None and parsed.get("players") and re.search(
+            r"started with|originally|initially|at first|"
+            r"原来|原本|一开始|最初", text.lower())):
+        # Restating the initial count + dropout ("started with 8, 2 left"):
+        # parsed already computed stated - dropout; subtracting again from
+        # the stored count would double-count the same departures.
+        state["players"] = parsed["players"]
     elif dropped is not None and prev_players:
         state["players"] = max(2, prev_players - dropped)
     elif parsed.get("players"):
