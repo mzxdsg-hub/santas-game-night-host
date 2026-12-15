@@ -212,8 +212,10 @@ const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,te
 /* ---------- Pure logic (also exercised by headless tests) ---------- */
 function parseInput(text){
   const t=" "+text.toLowerCase()+" ";
-  const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],names:[]};
-  let m=t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
+  const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],dislikes:[],phoneOnly:false,names:[]};
+  let m=t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)?\b/)
+    ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个)?(?:人|位|朋友)?/)
+    ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
   if(m)out.players=Math.max(2,Math.min(40,+m[1]));
   m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)/)||t.match(/(\d+(?:\.\d+)?)\s*h\b/);
   if(m)out.hours=Math.max(0.5,Math.min(10,+m[1]));
@@ -227,8 +229,20 @@ function parseInput(text){
   m=t.match(/(\d+|one|two|three|four|five)\s*beginners?/)||text.match(/(\d+|[两二三四五])\s*个?新手/);
   if(m)out.beginners=WORDNUM[m[1]]||+m[1]||0;
   else if(/beginner|新手|没玩过/.test(t))out.beginners=1;
-  for(const[kw,tag]of[["co-op","co-op"],["coop","co-op"],["合作","co-op"],["party","party"],["派对","party"],["competitive","competitive"],["对抗","competitive"],["video","video"],["电子游戏","video"],["switch","video"],["board","board"],["桌游","board"],["trivia","trivia"],["drawing","drawing"],["画画","drawing"]])
-    if(t.includes(kw)&&!out.likes.includes(tag))out.likes.push(tag);
+  const NEG=/(doesn't|does not|don't|do not|didn't|\bnot\b|\bno\b|never|hate|hates|dislike|dislikes|avoid|isn't into|aren't into|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)/;
+  for(const[kw,tag]of[["co-op","co-op"],["coop","co-op"],["cooperative","co-op"],["合作","co-op"],["party","party"],["派对","party"],["competitive","competitive"],["对抗","competitive"],["竞争","competitive"],["video","video"],["电子游戏","video"],["switch","video"],["board","board"],["桌游","board"],["strategy","strategy"],["策略","strategy"],["trivia","trivia"],["drawing","drawing"],["画画","drawing"]]){
+    let idx=0;
+    while((idx=t.indexOf(kw,idx))>=0){
+      const before=t.slice(Math.max(0,idx-32),idx).split(/[,;.，。；、]|\bbut\b|但是|但/).pop();
+      const after=t.slice(idx+kw.length,idx+kw.length+10);
+      const neg=NEG.test(before)||/^\s*(类|游戏|games?)?\s*(不要|不喜欢|讨厌)/.test(after);
+      const target=neg?out.dislikes:out.likes;
+      if(!target.includes(tag))target.push(tag);
+      idx+=kw.length;
+    }
+  }
+  out.likes=out.likes.filter(x=>!out.dislikes.includes(x));
+  out.phoneOnly=/only (?:has|have|got)? ?a phone|phone only|只有(?:一[部台个])?手机|只能用手机/.test(t);
   const nm=text.match(/(?:secret santa|礼物交换|抽签)\s*[:：]\s*([^\n.;。]+)/i);
   if(nm)out.names=[...new Set(nm[1].split(/,|、|，|\band\b|和/).map(s=>s.trim()).filter(Boolean))];
   return out;
@@ -238,7 +252,9 @@ function scoreGame(g,p,slotMins){
   if(p.online&&!g.tags.includes("online"))return -999; /* hard: must work online */
   if(p.budget===0&&g.cost!=="free")return -999; /* hard: $0 means free/owned only */
   let s=50;
-  for(const l of p.likes)if(g.tags.includes(l)||g.type===l)s+=18;
+  for(const l of p.likes||[])if(g.tags.includes(l)||g.type===l)s+=18;
+  for(const d of p.dislikes||[])if(g.tags.includes(d)||g.type===d)s-=80; /* excluded when alternatives exist */
+  if(p.phoneOnly)s+=/phone|browser|app|nothing|paper/i.test(g.equipment)?30:-45;
   if(p.beginners>0)s+=g.difficulty==="easy"?20:g.difficulty==="hard"?-25:-5;
   if(g.tags.includes("beginners"))s+=p.beginners>0?10:2;
   if(g.mins<=slotMins)s+=15-Math.abs(g.mins-slotMins)*0.2;else s-=(g.mins-slotMins)*1.2; /* prefer fitting the slot */
@@ -254,6 +270,8 @@ function whyGame(g,p,slotMins){
   const bits=[`fits ${p.players} players (${g.minP}–${g.maxP})`,`~${g.mins} min`,`${g.difficulty}`];
   const hit=p.likes.filter(l=>g.tags.includes(l)||g.type===l);
   if(hit.length)bits.push("matches your "+hit.join(" + ")+" vibe");
+  if((p.dislikes||[]).length)bits.push("avoids "+p.dislikes.join(", "));
+  if(p.phoneOnly)bits.push("phone-friendly");
   if(p.beginners>0&&g.difficulty==="easy")bits.push("kind to beginners");
   if(p.online&&g.tags.includes("online"))bits.push("works online");
   if(slotMins&&g.mins>slotMins)bits.push(`quick mode: play a shortened ${slotMins}-min version (full game ~${g.mins} min)`);
@@ -368,7 +386,7 @@ function makePlan(){
   const eligible=mainBlock?rankGames(p,mainBlock.mins,[]).length:0;
   plan.trace=[`✓ Identified ${p.players} players`,`✓ Detected ${p.beginners} beginner(s)`,
    `✓ Filtered ${GAMES.length} games → ${eligible} that fit ${p.players} players${p.online?", online":""}${p.budget===0?", $0 budget":""}`,
-   `✓ Matched preferences${p.likes.length?": "+p.likes.join(", "):" (open to anything)"}`,
+   `✓ Matched preferences${p.likes.length?": likes "+p.likes.join(", "):" (open to anything)"}${(p.dislikes||[]).length?"; avoids "+p.dislikes.join(", "):""}${p.phoneOnly?"; phone-only guest":""}`,
    `✓ Allocated exactly ${totalMins} minutes across ${plan.blocks.length} blocks`,
    `✓ Balanced $${total.toFixed(2)} budget`,
    ...(p.names.length>=2?[`✓ Generated Secret Santa draw for ${p.names.length} (kept private)`]:[])];
@@ -378,7 +396,7 @@ function makePlan(){
 function render(){
   const{p,blocks,total}=plan;
   $("trace").innerHTML=(plan.trace||[]).map((t,i)=>`<li style="animation-delay:${i*0.18}s">${t}</li>`).join("");
-  $("planSub").textContent=`${p.players} players · $${total.toFixed(2)} ${plan.budgetMode==="keepTotal"?"fixed budget":"total"} · $${(p.players?total/p.players:0).toFixed(2)} per person · ${p.online?"Online":"In person"} · starts ${clock(p.startHour,p.startMin,0)} · ${p.likes.length?"likes: "+p.likes.join(", "):"open to anything"}${p.beginners?" · "+p.beginners+" beginner(s)":""}`;
+  $("planSub").textContent=`${p.players} players · $${total.toFixed(2)} ${plan.budgetMode==="keepTotal"?"fixed budget":"total"} · $${(p.players?total/p.players:0).toFixed(2)} per person · ${p.online?"Online":"In person"} · starts ${clock(p.startHour,p.startMin,0)} · ${p.likes.length?"likes: "+p.likes.join(", "):"open to anything"}${(p.dislikes||[]).length?" · avoids: "+p.dislikes.join(", "):""}${p.phoneOnly?" · phone-only guest":""}${p.beginners?" · "+p.beginners+" beginner(s)":""}`;
   $("stats").innerHTML=`<span class="stat">👥 <b>${p.players}</b> guests</span><span class="stat">🕐 <b>${plan.totalMins}</b> min</span><span class="stat">💰 <b>$${total.toFixed(2)}</b> ${plan.budgetMode==="keepTotal"?"fixed budget":"total"} · $${(p.players?total/p.players:0).toFixed(2)}/person</span>${p.names.length>=2?`<span class="stat">🎁 <b>${p.names.length}</b> in Secret Santa</span>`:""}`;
   let off=0;
   $("timeline").innerHTML=blocks.map((b,i)=>{
@@ -655,14 +673,20 @@ if(location.hash.startsWith("#s=")){
       shop=d.shop||[];host.idx=Math.min(d.hostIdx||0,Math.max(0,d.blocks.length-1));
       sharedView=true;draw={};revealed=new Set();
       document.body.classList.add("shared");
-      $("sharedSummary").textContent=`${d.p.players} guests · ${d.totalMins} minutes · $${(+d.total).toFixed(2)} total · starts ${clock(d.p.startHour,d.p.startMin,0)} · ${d.p.online?"Online":"In person"}. Secret Santa assignments will be revealed privately on the host's device.`;
+      $("sharedSummary").textContent=`${d.p.players} guests · ${d.totalMins} minutes · $${(+d.total).toFixed(2)} total · starts ${clock(d.p.startHour,d.p.startMin,0)} · ${d.p.online?"Online":"In person"}.${(d.p.names&&d.p.names.length>=2)?" Secret Santa assignments will be revealed privately on the host's device.":""}`;
       render();$("console").style.display="block";
     }
   }catch(e){}
 }else if(location.hash.startsWith("#p=")){
   try{$("input").value=decodeURIComponent(location.hash.slice(3));parsed=parseInput($("input").value);}catch(e){}
 }
-$("planOwnBtn").addEventListener("click",()=>{document.body.classList.remove("shared");$("heroCard").scrollIntoView({behavior:"smooth"});});
+$("planOwnBtn").addEventListener("click",()=>{
+  /* Fresh start: never inherit the host's input or guest names. */
+  $("input").value="6 friends, starts 7pm, 3 hours, $15 each, in person, we love co-op and party games, two beginners";
+  overrides={};parsed=parseInput($("input").value);sharedView=false;draw={};revealed=new Set();
+  document.body.classList.remove("shared");syncChips();makePlan();
+  $("heroCard").scrollIntoView({behavior:"smooth"});
+});
 syncChips();
 </script>
 </body></html>

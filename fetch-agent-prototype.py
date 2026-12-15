@@ -49,6 +49,8 @@ SYSTEM_PROMPT = (
     "plan: keep what already happened, state what changed and why, and flag "
     "if the Secret Santa draw is affected. This live replanning is your "
     "core value: you keep the night running when reality changes.\n"
+    "Respect dislikes and device constraints from tool results (e.g. "
+    "someone who dislikes competitive games, or only has a phone). "
     "Trust tool numbers exactly; never recompute them. Be concrete and "
     "decisive: pick, do not list ten options. Keep it warm, funny and "
     "brief. If asked about unrelated topics, politely steer back to "
@@ -99,13 +101,68 @@ WORD_NUM = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
             "两": 2, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6}
 
 
+PREF_VOCAB = [("co-op", "co-op"), ("coop", "co-op"), ("cooperative", "co-op"),
+              ("合作", "co-op"), ("party", "party"), ("派对", "party"),
+              ("competitive", "competitive"), ("对抗", "competitive"),
+              ("竞争", "competitive"), ("video", "video"), ("switch", "video"),
+              ("board", "board"), ("桌游", "board"), ("strategy", "strategy"),
+              ("策略", "strategy"), ("trivia", "trivia"), ("drawing", "drawing"),
+              ("画画", "drawing")]
+NEG_RE = re.compile(
+    r"(doesn'?t|does not|don'?t|do not|didn'?t|not|no|never|hate|hates|dislike|"
+    r"dislikes|avoid|isn'?t into|aren'?t into|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)")
+
+
+def parse_preferences(text):
+    """Likes/dislikes with negation: 'doesn't like competitive' -> dislike."""
+    t = " " + text.lower() + " "
+    likes, dislikes = [], []
+    for kw, tag in PREF_VOCAB:
+        start = 0
+        while True:
+            i = t.find(kw, start)
+            if i < 0:
+                break
+            # negation in the clause just before the keyword (or right after
+            # Chinese-style "竞争类游戏不要")
+            before = t[max(0, i - 32):i]
+            after = t[i + len(kw):i + len(kw) + 10]
+            clause = re.split(r"[,;.，。；、]|\bbut\b|但是|但", before)[-1]
+            negated = bool(NEG_RE.search(clause)) or bool(
+                re.search(r"^\s*(类|游戏|games?)?\s*(不要|不喜欢|讨厌)", after))
+            target = dislikes if negated else likes
+            if tag not in target:
+                target.append(tag)
+            start = i + len(kw)
+    likes = [x for x in likes if x not in dislikes]
+    return likes, dislikes
+
+
+def explicit_current_players(text):
+    """'now 4 players' / 'we're 4' / '剩下4人' - current count, authoritative."""
+    t = text.lower()
+    m = (re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
+                   r"it(?:'s| is)(?: now)?|only)\s*(\d+)\s*"
+                   r"(?:players|people|friends|guests|of us)?\b", t)
+         or re.search(r"(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个)?(?:人|位|朋友)?", text)
+         or re.search(r"(\d+)\s*(?:个)?人(?:了|啦)", text))
+    if m:
+        return max(2, min(40, int(m.group(1))))
+    return None
+
+
 def parse_party(text):
     """Deterministic tool: extract structured party conditions (EN + basic 中文)."""
     t = " " + text.lower() + " "
     out = {}
-    m = re.search(r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|人|位)", t)
-    if m:
-        out["players"] = max(2, min(40, int(m.group(1))))
+    explicit = explicit_current_players(text)
+    if explicit:
+        out["players"] = explicit
+        out["players_explicit"] = True
+    else:
+        m = re.search(r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|人|位)", t)
+        if m:
+            out["players"] = max(2, min(40, int(m.group(1))))
     m = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)", t)
     if m:
         out["hours"] = max(0.5, min(10.0, float(m.group(1))))
@@ -125,16 +182,9 @@ def parse_party(text):
         out["beginners"] = WORD_NUM.get(m.group(1), None) or int(m.group(1))
     elif re.search(r"beginner|新手", t):
         out["beginners"] = 1
-    likes = []
-    for kw, tag in [("co-op", "co-op"), ("coop", "co-op"), ("合作", "co-op"),
-                    ("party", "party"), ("派对", "party"),
-                    ("competitive", "competitive"), ("对抗", "competitive"),
-                    ("video", "video"), ("switch", "video"),
-                    ("board", "board"), ("桌游", "board"),
-                    ("trivia", "trivia"), ("drawing", "drawing")]:
-        if kw in t and tag not in likes:
-            likes.append(tag)
-    out["likes"] = likes
+    out["likes"], out["dislikes"] = parse_preferences(text)
+    out["phone_only"] = bool(re.search(
+        r"only (?:has|have|got)? ?a phone|phone only|只有(?:一[部台个])?手机|只能用手机", t))
     m = re.search(r"(?:secret santa|礼物交换|抽签)\s*[:：]\s*([^\n.;。]+)", text, re.I)
     names = []
     if m:
@@ -156,6 +206,13 @@ def pick_games(party, slot_minutes=40, limit=5, exclude=()):
         for like in party.get("likes", []):
             if like in tags or like == gtype:
                 score += 18
+        for dislike in party.get("dislikes", []):
+            if dislike in tags or dislike == gtype:
+                score -= 80  # effectively excluded when alternatives exist
+        if party.get("phone_only"):
+            phone_ok = any(k in equip.lower() for k in
+                           ("phone", "browser", "app", "nothing", "paper"))
+            score += 30 if phone_ok else -45
         if party.get("beginners"):
             score += 20 if diff == "easy" else (-25 if diff == "hard" else -5)
             if "beginners" in tags:
@@ -235,7 +292,15 @@ def replan(text, party):
         return None
     out = {"emergency": True}
     players = party.get("players", 6)
-    if dropped:
+    explicit = explicit_current_players(text)
+    if explicit:
+        # Authoritative current count: never subtract dropouts again.
+        players = explicit
+        out["players_now"] = players
+        if party.get("names"):
+            out["secret_santa_warning"] = (
+                "Draw may include people who left; ask host before reshuffling.")
+    elif dropped:
         n = None
         if dropped.lastindex:
             n = WORD_NUM.get(dropped.group(1))
@@ -257,6 +322,20 @@ def replan(text, party):
         val = float(less_time.group(1))
         remaining = int(val * 60) if less_time.group(2) in ("hour", "hours", "hr", "hrs", "小时") else int(val)
         out["minutes_left"] = remaining
+    if dropped and explicit:
+        n = None
+        if dropped.lastindex:
+            n = WORD_NUM.get(dropped.group(1))
+            if n is None:
+                try:
+                    n = int(dropped.group(1))
+                except (TypeError, ValueError):
+                    n = None
+        out["dropped"] = n if n is not None else 2
+    if party.get("dislikes"):
+        out["dislikes"] = party["dislikes"]
+    if party.get("phone_only"):
+        out["phone_only"] = True
     if boring:
         out["swap_current_game"] = True
     new_party = dict(party, players=players)
