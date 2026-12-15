@@ -129,8 +129,10 @@ def normalize_text(text):
 
 def parse_preferences(text):
     """Likes/dislikes with negation: 'doesn't like competitive' -> dislike."""
-    # "new party" is a reset intent, not a taste for party games.
-    t = " " + normalize_text(text).lower().replace("new party", "new gathering") + " "
+    # "new party" is a reset intent, not a taste for party games --
+    # but "new party game" IS about party games.
+    t = " " + re.sub(r"new party(?!\s+games?\b)", "new gathering",
+                     normalize_text(text).lower()) + " "
     likes, dislikes = [], []
     for kw, tag in PREF_VOCAB:
         start = 0
@@ -159,7 +161,13 @@ def explicit_current_players(text):
     t = text.lower()
     # Unit after the number is validated: "only 90 minutes" / "只剩90分钟"
     # is remaining TIME, never a player count.
-    m = (re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
+    # "We have 6 players left" = 6 REMAINING (authoritative), while
+    # "Two friends left" = 2 dropped out. Remaining patterns first.
+    m = (re.search(r"(?:we have|there are|have|got)\s*(\d+)\s*"
+                   r"(?:players|people|friends|guests)\s*(?:left|remaining)\b", t)
+         or re.search(r"(\d+)\s*(?:players|people|guests)\s*"
+                      r"(?:left|remaining)\b", t)
+         or re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
                    r"it(?:'s| is)(?: now)?|only)\s*(\d+)\s*"
                    r"(?:players|people|friends|guests|of us)\b", t)
          or re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
@@ -205,7 +213,7 @@ def parse_party(text):
         # "2 friends dropped out" is a dropout count, NOT the party size.
         m = re.search(
             r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|个人|人|位)"
-            r"(?!\s*(?:dropped|cancelled|canceled|can't come|cannot come|"
+            r"(?!\s*(?:dropped|left|cancelled|canceled|can't come|cannot come|"
             r"not coming|不来了|走了|临时不来))", t)
         if m:
             out["players"] = max(2, min(40, int(m.group(1))))
@@ -381,10 +389,20 @@ def secret_santa_draw(names):
 def dropout_count(text):
     """How many people dropped out in this message, or None."""
     text = normalize_text(text)
+    # "6 players left/remaining" is a remaining count, not a dropout;
+    # strip those phrases so "left" there can't be read as leaving.
+    # ("Two friends left" stays: friends-left is a dropout.)
+    text = re.sub(r"(?:we have|there are|have|got)?\s*\d+\s*"
+                  r"(?:players|people|guests)\s*(?:left|remaining)\b",
+                  " ", text.lower())
+    text = re.sub(r"(?:we have|there are|have|got)\s*\d+\s*"
+                  r"(?:friends)\s*(?:left|remaining)\b", " ", text)
     m = re.search(
         r"(\d+|one|two|three|four)\s*(?:people|friends|guests|players|人)?\s*"
         r"(?:dropped|left|cancelled|canceled|can't come|cannot come|not coming|不来了|走了|临时不来)",
-        text.lower()) or re.search(r"(?:有人|两个人|2个人).{0,4}(?:不来|走了)", text)
+        text.lower()) or re.search(
+        r"(?:走了|离开了|不来了|临时不来)\s*(\d+|[两二三四])\s*(?:个人|人|位)?",
+        text) or re.search(r"(?:有人|两个人|2个人).{0,4}(?:不来|走了)", text)
     if not m:
         return None
     if m.lastindex:
@@ -472,6 +490,28 @@ RESET_RE = re.compile(
     r"start over|new party|reset everything|"
     r"forget (?:the )?(?:previous|last|old) plan|"
     r"重新开始|创建新的聚会|新的聚会|新聚会|重置", re.I)
+_RESET_NEG_RE = re.compile(
+    r"don'?t|do not|never|no need to|not|不要|别|不用|无需|不必", re.I)
+
+
+def is_reset_intent(text):
+    """True only for a genuine reset intent.
+
+    "Can you suggest a new party game?" is a game request, not a reset;
+    "Don't start over" / "不要重新开始" explicitly say NOT to reset.
+    """
+    t = normalize_text(text).lower()
+    for m in RESET_RE.finditer(t):
+        phrase = m.group(0)
+        # "new party game(s)" is about games, not a new gathering.
+        if phrase == "new party" and re.match(r"\s+games?\b", t[m.end():]):
+            continue
+        # Negation earlier in the same clause cancels the reset.
+        clause = re.split(r"[,;.，。；、!?！？]", t[:m.start()])[-1]
+        if _RESET_NEG_RE.search(clause):
+            continue
+        return True
+    return False
 NO_GIFT_RE = re.compile(
     r"no gift exchange|no secret santa|不要礼物交换|取消礼物交换|"
     r"没有礼物交换|不要抽签|取消抽签", re.I)
@@ -497,7 +537,7 @@ def update_state(sender, text, now=None):
     state = SESSION_STATE.get(sender, {})
     if state.get("_ts") and now - state["_ts"] > SESSION_TTL_SECONDS:
         state = {}  # last party is long over; don't inherit its constraints
-    if RESET_RE.search(text):
+    if is_reset_intent(text):
         state = {}
     SESSION_STATE[sender] = state
     parsed = parse_party(text)

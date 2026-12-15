@@ -212,13 +212,16 @@ const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,te
 /* ---------- Pure logic (also exercised by headless tests) ---------- */
 function parseInput(text){
   text=text.replace(/[’‘]/g,"'").replace(/[“”]/g,'"'); /* curly quotes from phone keyboards */
-  const t=" "+text.toLowerCase().replace(/new party/g,"new gathering")+" "; /* reset intent, not a taste */
+  const t=" "+text.toLowerCase().replace(/new party(?!\s+games?\b)/g,"new gathering")+" "; /* reset intent, not a taste; "new party game" IS a taste */
   const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],dislikes:[],phoneOnly:false,names:[]};
   /* Unit validated: "only 90 minutes" / "只剩90分钟" is time, never players. */
-  let m=t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)\b/)
+  /* "6 players left" = remaining; "2 friends left" = dropout, not size. */
+  let m=t.match(/(?:we have|there are|have|got)\s*(\d+)\s*(?:players|people|friends|guests)\s*(?:left|remaining)\b/)
+    ||t.match(/(\d+)\s*(?:players|people|guests)\s*(?:left|remaining)\b/)
+    ||t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)\b/)
     ||t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?)\s*(\d+)\b(?!\s*(?:minutes?|mins?|hours?|hrs?|dollars?|bucks?|%))/)
     ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))/)
-    ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|个人|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
+    ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|个人|人|位|名)(?!\s*(?:dropped|left|cancelled|canceled|走了|不来了))/)||t.match(/(?:for|with)\s+(\d+)\b/);
   if(m)out.players=Math.max(2,Math.min(40,+m[1]));
   m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)\s*(?:and\s*)?(\d+)\s*(?:minutes?|mins?|分钟)/);
   if(m)out.hours=Math.max(0.5,Math.min(10,+m[1]+ +m[2]/60)); /* "1 hour 30 minutes" = 90 */
