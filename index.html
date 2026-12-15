@@ -1,4 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@700;800&display=swap" rel="stylesheet">
 <title>Santa's Game Night Host — You bring the friends. I'll run the night.</title>
 <style>
 *{box-sizing:border-box}html,body{max-width:100%;overflow-x:hidden}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;color:#fff8ec;background:radial-gradient(900px 500px at 85% -10%,#7a1f1f88,transparent),radial-gradient(800px 600px at -10% 20%,#1d6b4a66,transparent),linear-gradient(160deg,#081f16,#0e2a1f 55%,#123524);min-height:100vh}
@@ -72,6 +73,79 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
  .controls .btn{flex:1 1 42%;padding:11px 8px;font-size:.9rem} table{font-size:.85rem}td,th{padding:7px 3px}td input{width:46px;padding:5px 3px} .bar-row{grid-template-columns:64px minmax(0,1fr) 60px;gap:8px} .stats{gap:7px}.stat{padding:8px 10px;font-size:.9rem}.emerg .controls{flex-direction:column}.emerg .controls .btn{width:100%}
  .score{gap:8px}.score-mid{font-size:1.4rem}.team{min-width:0;padding:10px 6px}.score button{width:34px;height:34px}td{word-break:break-word}td input{max-width:100%}
 }
+
+/* ===== UI polish pass (visual only) ===== */
+h1,h2,.biggame,.invite h3{font-family:"Fraunces",Georgia,"Times New Roman",serif;font-weight:800}
+.timer,.tscore,.stat b,.bar-row b{font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid #ffd97a;outline-offset:2px}
+button:focus:not(:focus-visible),a:focus:not(:focus-visible),input:focus:not(:focus-visible),textarea:focus:not(:focus-visible){outline:none}
+.ic{width:16px;height:16px;flex:0 0 auto;vertical-align:-3px}
+.btn .ic,.chip .ic,.stat .ic{margin-right:2px}
+.chip,.stat{display:inline-flex;align-items:center;gap:6px}
+.stat{display:inline-flex}
+/* card hierarchy */
+.card{border-color:#ffffff1a;box-shadow:0 10px 24px #0004;margin:24px 0}
+#heroCard,.host{border-color:#ffd97a55;box-shadow:0 22px 48px #0008}
+.host{border:2px solid #ffd97a66}
+.invite{box-shadow:inset 0 0 0 1px #c89d4555,inset 0 0 0 7px #fff8ec,inset 0 0 0 8px #c89d4533,0 22px 48px #00000075,0 0 60px #ffd97a33}
+/* custom form controls */
+input[type="checkbox"]{appearance:none;-webkit-appearance:none;width:20px;height:20px;margin:0;vertical-align:middle;background:#0b2a1c;border:1.5px solid #ffd97a66;border-radius:6px;cursor:pointer;position:relative;flex:0 0 auto}
+input[type="checkbox"]:checked{background:#ffd97a;border-color:#ffd97a}
+input[type="checkbox"]:checked::after{content:"";position:absolute;left:6px;top:2px;width:5px;height:10px;border:solid #081f16;border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
+input[type="checkbox"]:disabled{opacity:.45;cursor:default}
+input[type="number"]{background:#00000040;border:1px solid #ffffff2b;border-radius:8px;color:#fff8ec}
+input[type="number"]:focus{border-color:#ffd97a;outline:none}
+.chip input[type="number"]{background:transparent;border:0}
+/* hero grouping */
+.quick-label{font-size:.8rem;color:#cfc7ae;margin:16px 0 2px;letter-spacing:.04em}
+.presets{align-items:stretch;margin-top:8px}
+.preset{display:inline-flex;align-items:center;justify-content:center;text-align:center;min-height:44px;line-height:1.25;background:#ffffff08;border-color:#ffffff1f;color:#e9e2cf}
+.agentline{border-top:1px solid #ffffff1a;padding-top:12px}
+#copyMsg{background:transparent;border:1px solid #ffffff2b;color:#cfc7ae;font-weight:600;padding:5px 12px;font-size:.82rem}
+/* compare table */
+.compare td:nth-child(2),.compare td:nth-child(4),.compare th:nth-child(2),.compare th:nth-child(4){white-space:nowrap}
+/* host teams + paused + emergency collapse */
+.team.red{border-top:3px solid #e0483a;background:linear-gradient(180deg,#e0483a22,#00000030 55%)}
+.team.blue{border-top:3px solid #4da3ff;background:linear-gradient(180deg,#4da3ff22,#00000030 55%)}
+.timer-wrap{position:relative;text-align:center}
+.paused-badge{display:none;background:#ffd97a;color:#081f16;font-weight:900;font-size:.75rem;letter-spacing:.14em;border-radius:999px;padding:3px 12px;vertical-align:middle}
+.host.paused .paused-badge{display:inline-block}
+.host.paused .timer{opacity:.7}
+.emerg-toggle{width:100%;background:#ffffff0d;border:1px dashed #ffd97a55;color:#ffd97a;border-radius:14px;padding:13px 16px;font-weight:800;font-size:1rem;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.emerg-body{display:none;margin-top:6px}
+.emerg.open .emerg-body{display:block}
+.emerg-toggle .chev{transition:transform .25s}
+.emerg.open .emerg-toggle .chev{transform:rotate(180deg)}
+/* swap highlight */
+@keyframes swapFlash{0%{background:#ffd97a40}100%{background:transparent}}
+.block.flash{animation:swapFlash .6s ease-out;border-radius:14px}
+/* press & hold progress */
+#holdReveal{position:relative;overflow:hidden;isolation:isolate}
+#holdReveal .hold-fill{position:absolute;inset:0;background:#ffd97a55;transform-origin:left;transform:scaleX(0);z-index:-1}
+#holdReveal.holding .hold-fill{transform:scaleX(1);transition:transform .7s linear}
+/* toast */
+#toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);background:#123524;border:1px solid #ffd97a66;color:#fff8ec;padding:10px 20px;border-radius:999px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:80;box-shadow:0 12px 28px #0008}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+@media(max-width:640px){
+ .badge{border-radius:12px;font-size:.78rem;padding:6px 10px;line-height:1.35}
+ textarea{min-height:96px;overflow:hidden}
+ .presets{align-items:stretch}
+ .preset{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;line-height:1.25}
+ .compare{font-size:.85rem}
+ .compare tr{display:grid;grid-template-columns:1fr auto;grid-template-areas:"label label" "vals vals";padding:6px 0;border-top:1px solid #ffffff2b}
+ .compare th,.compare td{border-top:0;padding:2px 4px}
+ .compare tr:first-child{display:none}
+ .compare td:first-child{grid-area:label;color:#cfc7ae;font-size:.8rem}
+ .compare td:nth-child(2){grid-area:vals;text-align:left}
+ .compare td:nth-child(3){display:none}
+ .compare td:nth-child(4){grid-area:vals;text-align:right}
+ .compare td:nth-child(2)::after{content:" \2192";color:#ffd97a}
+}
+@media(prefers-reduced-motion:reduce){
+ .snow{animation:none}
+ *,*::before,*::after{transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+ #trace li{opacity:1}
+}
 </style></head>
 <body><div class="snow"></div><main>
 <div class="top"><span>🎄 Santa's Game Night Host</span><span><a href="#console">My plan</a> · <a href="https://github.com/mzxdsg-hub/santas-game-night-host">GitHub</a></span></div>
@@ -98,16 +172,17 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 <section class="card" id="heroCard">
 <textarea id="input" aria-label="Describe your game night">6 friends, starts 7pm, 3 hours, $15 each, in person, we love co-op and party games, two beginners, Secret Santa: Ann, Ben, Cara, Dan</textarea>
 <div class="chips">
-<span class="chip">👥 <input id="cPlayers" type="number" min="2" max="40"> players</span>
-<span class="chip">🕐 <input id="cHours" type="number" min="0.5" max="10" step="0.5"> hours</span>
-<span class="chip">💵 $<input id="cBudget" type="number" min="0" max="500"> / person</span>
-<span class="chip"><button id="cMode" type="button">🏠 In person</button></span>
+<span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> <input id="cPlayers" type="number" min="2" max="40"> players</span>
+<span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg> <input id="cHours" type="number" min="0.5" max="10" step="0.5"> hours</span>
+<span class="chip"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg> $<input id="cBudget" type="number" min="0" max="500"> / person</span>
+<span class="chip"><button id="cMode" type="button"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> In person</button></span>
 </div>
+<p class="quick-label">Quick start:</p>
 <div class="presets">
 <button class="preset" data-preset="family">👨‍👩‍👧 Family Christmas</button>
 <button class="preset" data-preset="friends">🎮 Friends game night</button>
 <button class="preset" data-preset="office">🏢 Office party</button>
-<button class="preset" data-preset="online">💻 Online</button>
+<button class="preset" data-preset="online"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg> Online</button>
 </div>
 <button class="btn" id="planBtn">Plan my night 🎅</button>
 <p class="agentline">Powered by Fetch.ai · No signup. Prefer chatting? Hire the full agent on <a href="https://asi1.ai/" style="color:#ffd97a">ASI:One</a> — search <code>@santas-game-night-ho</code> and paste your sentence above. <button class="btn dark small" id="copyMsg">Copy my sentence</button></p>
@@ -117,21 +192,21 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 <div class="card"><h2>🎄 Your night, run by Santa</h2><p class="sub" id="planSub"></p>
 <ul id="trace"></ul><div class="stats" id="stats"></div><div id="timeline"></div>
 <div class="controls" style="justify-content:flex-start">
-<button class="btn" id="startHost">▶ Start hosting</button>
-<button class="btn ghost" id="shareBtn">🔗 Copy share link</button>
-<button class="btn ghost" id="icsBtn">📅 Download calendar (.ics)</button>
+<button class="btn" id="startHost"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg> Start hosting</button>
+<button class="btn ghost" id="shareBtn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> Copy share link</button>
+<button class="btn ghost" id="icsBtn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> Download calendar (.ics)</button>
 </div></div>
 
 <div class="card host" id="hostPanel">
 <div class="round" id="hostRound">ROUND 1</div>
 <div class="biggame" id="hostGame">—</div>
 <p class="sub" style="text-align:center" id="hostMeta"></p>
-<div class="timer" id="hostTimer">00:00</div>
-<div class="score"><div class="team"><div class="tname">🔴 RED</div><div class="tscore" id="rScore">0</div><div class="tbtns"><button id="rMinus" aria-label="Red minus">−</button><button id="rPlus" aria-label="Red plus">+</button></div></div><div class="score-mid">:</div><div class="team"><div class="tname">BLUE 🔵</div><div class="tscore" id="bScore">0</div><div class="tbtns"><button id="bMinus" aria-label="Blue minus">−</button><button id="bPlus" aria-label="Blue plus">+</button></div></div></div>
-<p class="nextup" id="hostNext"></p><div class="controls"><button class="btn dark" id="fsBtn" aria-label="Fullscreen">⛶ Full</button><button class="btn ghost" id="pauseBtn">⏸ Pause</button><button class="btn" id="nextBtn" aria-label="Next block">Next →</button><button class="btn dark" id="exitHost">Exit</button></div>
-<div class="emerg"><p class="sub">😱 Something changed?</p>
-<div class="controls"><button class="btn dark" id="emDrop">2 people dropped</button><button class="btn dark" id="emTime">Only 90 min left</button><button class="btn dark" id="emBoring">Game is boring</button></div>
-<div class="note" id="hostNote"></div></div>
+<div class="timer-wrap"><span class="paused-badge">PAUSED</span><div class="timer" id="hostTimer">00:00</div></div>
+<div class="score"><div class="team red"><div class="tname">RED</div><div class="tscore" id="rScore">0</div><div class="tbtns"><button id="rMinus" aria-label="Red minus">−</button><button id="rPlus" aria-label="Red plus">+</button></div></div><div class="score-mid">:</div><div class="team blue"><div class="tname">BLUE</div><div class="tscore" id="bScore">0</div><div class="tbtns"><button id="bMinus" aria-label="Blue minus">−</button><button id="bPlus" aria-label="Blue plus">+</button></div></div></div>
+<p class="nextup" id="hostNext"></p><div class="controls"><button class="btn dark" id="fsBtn" aria-label="Fullscreen"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg> Full</button><button class="btn ghost" id="pauseBtn"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg> Pause</button><button class="btn" id="nextBtn" aria-label="Next block">Next →</button><button class="btn dark" id="exitHost">Exit</button></div>
+<div class="emerg" id="emergBox"><button class="emerg-toggle" id="emergToggle" aria-expanded="false"><span>Something changed?</span><span class="chev">▾</span></button>
+<div class="emerg-body"><div class="controls"><button class="btn dark" id="emDrop">2 people dropped</button><button class="btn dark" id="emTime">Only 90 min left</button><button class="btn dark" id="emBoring">Game is boring</button></div>
+<div class="note" id="hostNote"></div></div></div>
 </div>
 
 <div class="card"><h2>💰 Budget</h2><p class="sub" id="budgetSub"></p><div id="bars"></div>
@@ -142,7 +217,7 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 <p class="sub">Pass-the-phone reveal: each person picks their name, holds the gift to see only their receiver, and it hides on release (or after 5 seconds). This prevents accidental peeking; it can't verify identity.</p>
 <p class="sub" id="revealProgress"></p>
 <div class="reveal-grid" id="revealGrid"></div>
-<p style="margin-top:16px"><button class="btn dark small" id="reshuffle">🔀 Reshuffle draw</button></p></div>
+<p style="margin-top:16px"><button class="btn dark small" id="reshuffle"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 14 4-4-4-4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h4l5-5"/><path d="M2 6h4l5 5"/><path d="m13 11 5 5h4"/></svg> Reshuffle draw</button></p></div>
 
 <div class="card"><h2>💌 Invitation</h2><div class="invite" id="invite"></div>
 <p style="margin-top:14px"><button class="btn ghost" id="copyInvite">Copy invitation text</button></p></div>
@@ -151,7 +226,7 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 <div class="round" id="revealWho"></div><div class="gift">🎁</div>
 <div class="receiver" id="revealName">Press &amp; hold to open</div>
 <p class="sub">Hold the button — your receiver shows only while you hold. Release and it hides.</p>
-<button class="btn" id="holdReveal">✋ Press &amp; hold</button>
+<button class="btn" id="holdReveal"><span class="hold-fill"></span>Press &amp; hold</button>
 <p><button class="btn dark small" id="closeReveal">Done — pass the phone</button></p>
 </div></div>
 <footer>Built for Merry Shipmas · Fetch.ai — <i>Build an AI Agent That Gets Hired.</i> Live agent on ASI:One: <code>@santas-game-night-ho</code> · Code: <a href="https://github.com/mzxdsg-hub/santas-game-night-host">GitHub</a></footer>
@@ -372,6 +447,25 @@ function clock(startHour,startMin,offset){
 }
 /* ---------- UI state ---------- */
 const $=id=>document.getElementById(id);
+const _ic=p=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const IC={
+ users:_ic('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+ clock:_ic('<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'),
+ wallet:_ic('<path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>'),
+ home:_ic('<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>'),
+ monitor:_ic('<rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>'),
+ shuffle:_ic('<path d="m18 14 4-4-4-4"/><path d="m18 2 4 4-4 4"/><path d="M2 18h4l5-5"/><path d="M2 6h4l5 5"/><path d="m13 11 5 5h4"/>'),
+ link:_ic('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
+ calendar:_ic('<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>'),
+ pause:_ic('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>'),
+ play:_ic('<polygon points="6 3 20 12 6 21 6 3"/>'),
+ maximize:_ic('<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>'),
+ undo:_ic('<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>'),
+ gift:_ic('<rect x="3" y="8" width="18" height="4"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/>'),
+ check:_ic('<polyline points="20 6 9 17 4 12"/>')
+};
+function toast(msg){let t=document.getElementById("toast");if(!t){t=document.createElement("div");t.id="toast";document.body.appendChild(t);}t.textContent=msg;t.classList.add("on");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("on"),1500);}
+function copiedFeedback(btn,label){const orig=btn.innerHTML;btn.innerHTML=IC.check+" Copied";toast(label||"Copied to clipboard");setTimeout(()=>{btn.innerHTML=orig;},1500);}
 const PRESETS={
  family:"8 family members, starts 6pm, 3 hours, $10 each, in person, party games and trivia, three beginners, Secret Santa: Mom, Dad, Lily, Tom, Grandma, Uncle Joe",
  friends:"6 friends, starts 7pm, 3 hours, $15 each, in person, we love co-op and party games, two beginners, Secret Santa: Ann, Ben, Cara, Dan",
@@ -392,7 +486,7 @@ function currentParams(){
 function syncChips(){
   const p=currentParams();
   $("cPlayers").value=p.players;$("cHours").value=p.hours;$("cBudget").value=p.budget;
-  $("cMode").textContent=p.online?"💻 Online":"🏠 In person";
+  $("cMode").innerHTML=p.online?IC.monitor+" Online":IC.home+" In person";
 }
 $("input").addEventListener("input",()=>{parsed=parseInput($("input").value);syncChips();});
 for(const[id,key]of[["cPlayers","players"],["cHours","hours"],["cBudget","budget"]])
@@ -401,7 +495,7 @@ $("cMode").addEventListener("click",()=>{overrides.online=!currentParams().onlin
 document.querySelectorAll(".preset").forEach(b=>b.addEventListener("click",()=>{
   $("input").value=PRESETS[b.dataset.preset];overrides={};parsed=parseInput($("input").value);syncChips();makePlan();
 }));
-$("copyMsg").addEventListener("click",e=>{navigator.clipboard.writeText($("input").value);e.target.textContent="Copied ✓";});
+$("copyMsg").addEventListener("click",e=>{navigator.clipboard.writeText($("input").value);copiedFeedback(e.currentTarget,"Sentence copied — paste it to the agent");});
 
 function gameByName(n){return GAMES.find(g=>g.name===n);}
 function makePlan(){
@@ -429,23 +523,24 @@ function render(){
   const{p,blocks,total}=plan;
   $("trace").innerHTML=(plan.trace||[]).map((t,i)=>`<li style="animation-delay:${i*0.18}s">${t}</li>`).join("");
   $("planSub").textContent=`${p.players} players · $${total.toFixed(2)} ${plan.budgetMode==="keepTotal"?"fixed budget":"total"} · $${(p.players?total/p.players:0).toFixed(2)} per person · ${p.online?"Online":"In person"} · starts ${clock(p.startHour,p.startMin,0)} · ${p.likes.length?"likes: "+p.likes.join(", "):"open to anything"}${(p.dislikes||[]).length?" · avoids: "+p.dislikes.join(", "):""}${p.phoneOnly?" · phone-only guest":""}${p.beginners?" · "+p.beginners+" beginner(s)":""}`;
-  $("stats").innerHTML=`<span class="stat">👥 <b>${p.players}</b> guests</span><span class="stat">🕐 <b>${plan.totalMins}</b> min</span><span class="stat">💰 <b>$${total.toFixed(2)}</b> ${plan.budgetMode==="keepTotal"?"fixed budget":"total"} · $${(p.players?total/p.players:0).toFixed(2)}/person</span>${p.names.length>=2?`<span class="stat">🎁 <b>${p.names.length}</b> in Secret Santa</span>`:""}`;
+  $("stats").innerHTML=`<span class="stat">${IC.users} <b>${p.players}</b> guests</span><span class="stat">${IC.clock} <b>${plan.totalMins}</b> min</span><span class="stat">${IC.wallet} <b>$${total.toFixed(2)}</b> ${plan.budgetMode==="keepTotal"?"fixed budget":"total"} · $${(p.players?total/p.players:0).toFixed(2)}/person</span>${p.names.length>=2?`<span class="stat">${IC.gift} <b>${p.names.length}</b> in Secret Santa</span>`:""}`;
   let off=0;
   $("timeline").innerHTML=blocks.map((b,i)=>{
     const start=clock(p.startHour,p.startMin,off);off+=b.mins;
     const end=clock(p.startHour,p.startMin,off);
     let inner=`<div class="gname">${b.done?"✅ ":""}${b.label}</div>`;
     if(b.cands&&b.cands.length){const g=gameByName(b.cands[b.pick]);
-      inner+=`<div class="gname" style="color:#ffd97a">${g.name}</div><div class="meta">${g.type} · ${g.minP}–${g.maxP} players · ~${g.mins} min · ${g.difficulty} · ${g.equipment} · ${g.cost==="free"?"free":"bring/buy"}</div><div class="why">Why: ${whyGame(g,p,b.mins)}.</div>${sharedView?"":`<p><button class="btn dark small" data-swap="${i}">🔀 Swap game</button></p>`}`;}
+      inner+=`<div class="gname" style="color:#ffd97a">${g.name}</div><div class="meta">${g.type} · ${g.minP}–${g.maxP} players · ~${g.mins} min · ${g.difficulty} · ${g.equipment} · ${g.cost==="free"?"free":"bring/buy"}</div><div class="why">Why: ${whyGame(g,p,b.mins)}.</div>${sharedView?"":`<p><button class="btn dark small" data-swap="${i}">${IC.shuffle} Swap game</button></p>`}`;}
     else if(b.noMatch)inner+=`<div class="why">⚠️ No game in the library fits ${p.players} players under these constraints${p.online?" (online)":""}${p.budget===0?" ($0 budget)":""}${p.phoneOnly?" (phone-only)":""}. ${b.kind==="warmup"?"Split into groups of 6–8 and run parallel icebreakers.":b.kind==="main"?"Run group games in parallel rooms/tables; the host rotates.":"Regroup: group winners face off, or relax a constraint (budget, online, group size) for more picks."}</div>`;
     else if(b.kind==="gift")inner+=`<div class="why">Private reveals below — nobody sees the full draw. Gift budget is personal, separate from the party budget.</div>`;
     else if(b.kind==="break")inner+=`<div class="why">Refill drinks, bathroom, brag about the last round.</div>`;
     else inner+=`<div class="why">Crown the night's champion, group photo, leftovers draft.</div>`;
-    return `<div class="block"><div class="time">${start}–${end}<small>${b.mins} min</small></div><div>${inner}</div></div>`;
+    return `<div class="block" data-block="${i}"><div class="time">${start}–${end}<small>${b.mins} min</small></div><div>${inner}</div></div>`;
   }).join("");
   $("startHost").style.display=sharedView?"none":"";
   document.querySelectorAll("[data-swap]").forEach(btn=>btn.addEventListener("click",()=>{if(sharedView)return;
-    const b=plan.blocks[+btn.dataset.swap];b.pick=(b.pick+1)%b.cands.length;render();}));
+    const idx=+btn.dataset.swap,b=plan.blocks[idx];b.pick=(b.pick+1)%b.cands.length;render();
+    const el=document.querySelector(`[data-block="${idx}"]`);if(el){el.classList.add("flash");setTimeout(()=>el.classList.remove("flash"),650);}}));
   /* budget */
   const lockedSum=shop.filter(s=>s.done).reduce((a,s)=>a+s.qty*s.price,0);
   $("budgetSub").textContent=(total===0&&lockedSum===0?"$0 budget — potluck mode. The plan still runs; everyone brings something.":
@@ -489,7 +584,7 @@ function openReveal(name){
 }
 function closeReveal(){
   clearTimeout(revealHoldTimer);clearTimeout(revealHideTimer);
-  $("revealOverlay").classList.remove("on");$("revealName").textContent="Press & hold to open";
+  $("revealOverlay").classList.remove("on");$("holdReveal").classList.remove("holding");$("revealName").textContent="Press & hold to open";
   revealFor=null;if(plan)render();
 }
 function showReceiver(){
@@ -498,9 +593,9 @@ function showReceiver(){
   revealed.add(revealFor);
   clearTimeout(revealHideTimer);revealHideTimer=setTimeout(closeReveal,5000);
 }
-$("holdReveal").addEventListener("pointerdown",e=>{e.preventDefault();clearTimeout(revealHoldTimer);revealHoldTimer=setTimeout(showReceiver,700);});
+$("holdReveal").addEventListener("pointerdown",e=>{e.preventDefault();$("holdReveal").classList.add("holding");clearTimeout(revealHoldTimer);revealHoldTimer=setTimeout(showReceiver,700);});
 for(const ev of["pointerup","pointerleave","pointercancel"])
-  $("holdReveal").addEventListener(ev,()=>{clearTimeout(revealHoldTimer);if(revealed.has(revealFor))closeReveal();});
+  $("holdReveal").addEventListener(ev,()=>{clearTimeout(revealHoldTimer);$("holdReveal").classList.remove("holding");if(revealed.has(revealFor))closeReveal();});
 $("holdReveal").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();showReceiver();}});
 $("closeReveal").addEventListener("click",closeReveal);
 
@@ -531,12 +626,12 @@ $("startHost").addEventListener("click",()=>{
   if(host.timer){clearInterval(host.timer);host.timer=null;} /* single-timer guard: never stack intervals */
   host={idx:0,left:plan.blocks[0].mins*60,timer:null,paused:false,red:0,blue:0};
   plan.blocks.forEach(b=>b.done=false);
-  $("hostPanel").classList.add("on");$("hostNote").style.display="none";
+  $("hostPanel").classList.add("on");$("hostPanel").classList.remove("paused");$("pauseBtn").innerHTML=IC.pause+" Pause";$("emergBox").classList.remove("open");$("emergToggle").setAttribute("aria-expanded","false");$("hostNote").style.display="none";
   host.timer=setInterval(tick,1000);render();showHost();
   $("hostPanel").scrollIntoView({behavior:"smooth"});
 });
 $("fsBtn").addEventListener("click",()=>{const el=$("hostPanel");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(el.requestFullscreen)el.requestFullscreen().catch(()=>hostNote("Fullscreen was denied by the browser — hosting still works here."));});
-$("pauseBtn").addEventListener("click",e=>{host.paused=!host.paused;e.target.textContent=host.paused?"▶ Resume":"⏸ Pause";});
+$("pauseBtn").addEventListener("click",e=>{host.paused=!host.paused;e.currentTarget.innerHTML=host.paused?IC.play+" Resume":IC.pause+" Pause";$("hostPanel").classList.toggle("paused",host.paused);});
 $("nextBtn").addEventListener("click",nextBlock);
 $("exitHost").addEventListener("click",()=>{if(host.timer)clearInterval(host.timer);host.timer=null;$("hostPanel").classList.remove("on");});
 for(const[id,key,d]of[["rPlus","red",1],["rMinus","red",-1],["bPlus","blue",1],["bMinus","blue",-1]])
@@ -559,11 +654,11 @@ function compareHTML(before,after){
    +row("Budget","$"+before.total.toFixed(2),after.totalLabel)
    +row("Games replaced","—",after.replaced)
    +row("Completed rounds",before.completed,before.completed+" (preserved)")
-   +`</table><button class="btn dark small" id="undoBtn">↩ Undo</button>`;
+   +`</table><button class="btn dark small" id="undoBtn">${IC.undo} Undo</button>`;
 }
 function wireUndo(){
   const u=$("undoBtn");if(u)u.addEventListener("click",()=>{
-    if(undoSnap)restoreSnap(undoSnap);undoSnap=null;hostNote("↩ Undone — back to the previous plan.");});
+    if(undoSnap)restoreSnap(undoSnap);undoSnap=null;hostNote("Undone — back to the previous plan.");});
 }
 function applyBudget(total,mode){
   plan.total=Math.round(total*100)/100;plan.budgetMode=mode;
@@ -678,7 +773,7 @@ function b64urlDecode(str){str=str.replace(/-/g,"+").replace(/_/g,"/");while(str
 $("shareBtn").addEventListener("click",e=>{
   if(!plan)makePlan();
   const url=location.origin+location.pathname+"#s="+b64urlEncode(JSON.stringify(serializePlan()));
-  navigator.clipboard.writeText(url);e.target.textContent="Link copied ✓ (current plan)";
+  navigator.clipboard.writeText(url);copiedFeedback(e.currentTarget,"Share link copied (current plan)");
 });
 $("icsBtn").addEventListener("click",()=>{
   const p=plan.p,now=new Date();let year=now.getFullYear();
@@ -695,7 +790,7 @@ $("icsBtn").addEventListener("click",()=>{
   a.download="christmas-game-night.ics";a.click();URL.revokeObjectURL(a.href);
 });
 $("copyInvite").addEventListener("click",e=>{
-  navigator.clipboard.writeText($("invite").innerText);e.target.textContent="Copied ✓";});
+  navigator.clipboard.writeText($("invite").innerText);copiedFeedback(e.currentTarget,"Invitation copied");});
 if(location.hash.startsWith("#s=")){
   try{
     const d=JSON.parse(b64urlDecode(location.hash.slice(3)));
@@ -721,6 +816,13 @@ $("planOwnBtn").addEventListener("click",()=>{
   document.body.classList.remove("shared");syncChips();makePlan();
   $("heroCard").scrollIntoView({behavior:"smooth"});
 });
+/* ---------- UI-only wiring: auto-resize + emergency collapse ---------- */
+function autoResize(){const t=$("input");t.style.height="auto";t.style.height=Math.max(96,t.scrollHeight)+"px";}
+$("input").addEventListener("input",autoResize);
+document.querySelectorAll(".preset").forEach(b=>b.addEventListener("click",()=>setTimeout(autoResize,0)));
+$("planOwnBtn").addEventListener("click",()=>setTimeout(autoResize,0));
+$("emergToggle").addEventListener("click",()=>{const box=$("emergBox"),open=box.classList.toggle("open");$("emergToggle").setAttribute("aria-expanded",open?"true":"false");});
+autoResize();
 syncChips();
 </script>
 </body></html>
