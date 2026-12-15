@@ -211,6 +211,7 @@ const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,te
 
 /* ---------- Pure logic (also exercised by headless tests) ---------- */
 function parseInput(text){
+  text=text.replace(/[’‘]/g,"'").replace(/[“”]/g,'"'); /* curly quotes from phone keyboards */
   const t=" "+text.toLowerCase()+" ";
   const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],dislikes:[],phoneOnly:false,names:[]};
   /* Unit validated: "only 90 minutes" / "只剩90分钟" is time, never players. */
@@ -219,8 +220,9 @@ function parseInput(text){
     ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))/)
     ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
   if(m)out.players=Math.max(2,Math.min(40,+m[1]));
-  m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)/)||t.match(/(\d+(?:\.\d+)?)\s*h\b/);
-  if(m)out.hours=Math.max(0.5,Math.min(10,+m[1]));
+  m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)\s*(?:and\s*)?(\d+)\s*(?:minutes?|mins?|分钟)/);
+  if(m)out.hours=Math.max(0.5,Math.min(10,+m[1]+ +m[2]/60)); /* "1 hour 30 minutes" = 90 */
+  else if(m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)/)||t.match(/(\d+(?:\.\d+)?)\s*h\b/))out.hours=Math.max(0.5,Math.min(10,+m[1]));
   else if(m=t.match(/(\d+)\s*(?:minutes?|mins?|分钟)/))out.hours=Math.max(0.5,+m[1]/60);
   m=t.match(/\$\s*(\d+(?:\.\d+)?)/)||t.match(/(?:每人|人均)\s*(\d+(?:\.\d+)?)\s*(?:美元|刀|元)?/)||t.match(/(\d+(?:\.\d+)?)\s*(?:each|per person|dollars? each)/);
   if(m)out.budget=Math.max(0,+m[1]); /* $0 stays $0 */
@@ -244,19 +246,26 @@ function parseInput(text){
     }
   }
   out.likes=out.likes.filter(x=>!out.dislikes.includes(x));
-  out.phoneOnly=/only (?:has|have|got)? ?an? ?(?:smartphone|mobile phone|phone)|(?:smartphone|mobile phone|phone)s? only|mobile only|only (?:smartphones|mobile phones|phones)\b|只有(?:一[部台个])?(?:智能)?手机|只能用(?:智能)?手机/.test(t);
+  out.phoneOnly=/only (?:has|have|got)? ?an? ?(?:smartphone|mobile phone|phone)|(?:smartphone|mobile phone|phone)s? only|mobile only|only (?:smartphones|mobile phones|phones)\b|only have (?:smartphones|mobile phones|phones)\b|(?:smartphones|phones) are all (?:we|they|i) have|只有(?:一[部台个])?(?:智能)?手机|只能用(?:智能)?手机/.test(t);
   const nm=text.match(/(?:secret santa|礼物交换|抽签)\s*[:：]\s*([^\n.;。]+)/i);
   if(nm)out.names=[...new Set(nm[1].split(/,|、|，|\band\b|和/).map(s=>s.trim()).filter(Boolean))];
   return out;
+}
+function phonePlayable(equip){
+  const e=equip.toLowerCase();
+  if(!/phone|browser|app|nothing|timer|voice/.test(e))return false; /* PC/console-only isn't phone-playable */
+  if(!/cards?|paper|board|printed|manual|kits?|biscuits|wrapped gifts|chips|pens/.test(e))return true;
+  return /\bor\b[^/]*(?:app|browser|phone)|(?:app|browser|phone)[^/]*\bor\b/.test(e); /* e.g. "cards or free app" */
 }
 function scoreGame(g,p,slotMins){
   if(p.players<g.minP||p.players>g.maxP)return -999;
   if(p.online&&!g.tags.includes("online"))return -999; /* hard: must work online */
   if(p.budget===0&&g.cost!=="free")return -999; /* hard: $0 means free/owned only */
+  if(p.phoneOnly&&!phonePlayable(g.equipment))return -999; /* hard: no cards/paper/board props */
   let s=50;
   for(const l of p.likes||[])if(g.tags.includes(l)||g.type===l)s+=18;
   for(const d of p.dislikes||[])if(g.tags.includes(d)||g.type===d)s-=80; /* excluded when alternatives exist */
-  if(p.phoneOnly)s+=/phone|browser|app|nothing|paper/i.test(g.equipment)?30:-45;
+  if(p.phoneOnly)s+=30; /* already hard-filtered to phone-playable */
   if(p.beginners>0)s+=g.difficulty==="easy"?20:g.difficulty==="hard"?-25:-5;
   if(g.tags.includes("beginners"))s+=p.beginners>0?10:2;
   if(g.mins<=slotMins)s+=15-Math.abs(g.mins-slotMins)*0.2;else s-=(g.mins-slotMins)*1.2; /* prefer fitting the slot */
@@ -301,7 +310,7 @@ function buildBlocks(p,totalMins){
   return defs.map((d,i)=>{
     const b={kind:d[0],label:d[1],mins:mins[i],done:false};
     if(d[3]){b.cands=rankGames(p,mins[i],used).slice(0,6).map(x=>x.g.name);b.pick=0;
-      if(b.cands[0])used.push(b.cands[0]);}
+      if(b.cands[0])used.push(b.cands[0]);else b.noMatch=true;}
     return b;
   });
 }
@@ -407,6 +416,7 @@ function render(){
     let inner=`<div class="gname">${b.done?"✅ ":""}${b.label}</div>`;
     if(b.cands&&b.cands.length){const g=gameByName(b.cands[b.pick]);
       inner+=`<div class="gname" style="color:#ffd97a">${g.name}</div><div class="meta">${g.type} · ${g.minP}–${g.maxP} players · ~${g.mins} min · ${g.difficulty} · ${g.equipment} · ${g.cost==="free"?"free":"bring/buy"}</div><div class="why">Why: ${whyGame(g,p,b.mins)}.</div>${sharedView?"":`<p><button class="btn dark small" data-swap="${i}">🔀 Swap game</button></p>`}`;}
+    else if(b.noMatch)inner+=`<div class="why">⚠️ No game in the library fits ${p.players} players under these constraints${p.online?" (online)":""}${p.budget===0?" ($0 budget)":""}${p.phoneOnly?" (phone-only)":""}. ${b.kind==="warmup"?"Split into groups of 6–8 and run parallel icebreakers.":b.kind==="main"?"Run group games in parallel rooms/tables; the host rotates.":"Regroup: group winners face off, or relax a constraint (budget, online, group size) for more picks."}</div>`;
     else if(b.kind==="gift")inner+=`<div class="why">Private reveals below — nobody sees the full draw. Gift budget is personal, separate from the party budget.</div>`;
     else if(b.kind==="break")inner+=`<div class="why">Refill drinks, bathroom, brag about the last round.</div>`;
     else inner+=`<div class="why">Crown the night's champion, group photo, leftovers draft.</div>`;

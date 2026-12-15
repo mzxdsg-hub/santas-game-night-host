@@ -120,9 +120,15 @@ NEG_RE = re.compile(
     r"\baren'?t into\b|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)")
 
 
+def normalize_text(text):
+    """Curly quotes from phone keyboards -> straight, before any parsing."""
+    return (text.replace("’", "'").replace("‘", "'")
+            .replace("“", '"').replace("”", '"'))
+
+
 def parse_preferences(text):
     """Likes/dislikes with negation: 'doesn't like competitive' -> dislike."""
-    t = " " + text.lower() + " "
+    t = " " + normalize_text(text).lower() + " "
     likes, dislikes = [], []
     for kw, tag in PREF_VOCAB:
         start = 0
@@ -147,6 +153,7 @@ def parse_preferences(text):
 
 def explicit_current_players(text):
     """'now 4 players' / 'we're 4' / '剩下4人' - current count, authoritative."""
+    text = normalize_text(text)
     t = text.lower()
     # Unit after the number is validated: "only 90 minutes" / "只剩90分钟"
     # is remaining TIME, never a player count.
@@ -166,6 +173,7 @@ def explicit_current_players(text):
 
 def parse_party(text):
     """Deterministic tool: extract structured party conditions (EN + basic 中文)."""
+    text = normalize_text(text)
     t = " " + text.lower() + " "
     out = {}
     explicit = explicit_current_players(text)
@@ -173,16 +181,26 @@ def parse_party(text):
         out["players"] = explicit
         out["players_explicit"] = True
     else:
-        m = re.search(r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|人|位)", t)
+        # "2 friends dropped out" is a dropout count, NOT the party size.
+        m = re.search(
+            r"(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|人|位)"
+            r"(?!\s*(?:dropped|cancelled|canceled|can't come|cannot come|"
+            r"not coming|不来了|走了|临时不来))", t)
         if m:
             out["players"] = max(2, min(40, int(m.group(1))))
-    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)", t)
+    # Mixed duration first: "1 hour 30 minutes" / "1小时30分钟" = 90 min.
+    m = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)\s*(?:and\s*)?"
+                  r"(\d+)\s*(?:minutes?|mins?|分钟)", t)
     if m:
-        out["hours"] = max(0.5, min(10.0, float(m.group(1))))
+        out["hours"] = max(0.5, min(10.0, float(m.group(1)) + int(m.group(2)) / 60))
     else:
-        m = re.search(r"(\d+)\s*(?:minutes?|mins?|分钟)", t)
+        m = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)", t)
         if m:
-            out["hours"] = max(0.5, int(m.group(1)) / 60)
+            out["hours"] = max(0.5, min(10.0, float(m.group(1))))
+        else:
+            m = re.search(r"(\d+)\s*(?:minutes?|mins?|分钟)", t)
+            if m:
+                out["hours"] = max(0.5, int(m.group(1)) / 60)
     m = (re.search(r"\$\s*(\d+(?:\.\d+)?)", t)
          or re.search(r"(?:每人|人均)\s*(\d+(?:\.\d+)?)", text)
          or re.search(r"(\d+(?:\.\d+)?)\s*(?:each|per person)", t))
@@ -200,6 +218,8 @@ def parse_party(text):
         r"only (?:has|have|got)? ?an? ?(?:smartphone|mobile phone|phone)|"
         r"(?:smartphone|mobile phone|phone)s? only|mobile only|"
         r"only (?:smartphones|mobile phones|phones)\b|"
+        r"only have (?:smartphones|mobile phones|phones)\b|"
+        r"(?:smartphones|phones) are all (?:we|they|i) have|"
         r"只有(?:一[部台个])?(?:智能)?手机|只能用(?:智能)?手机", t))
     m = re.search(r"(?:secret santa|礼物交换|抽签)\s*[:：]\s*([^\n.;。]+)", text, re.I)
     names = []
@@ -209,6 +229,22 @@ def parse_party(text):
     return out
 
 
+PHYSICAL_EQUIP = re.compile(
+    r"cards?|paper|board|printed|manual|kits?|biscuits|wrapped gifts|chips|pens")
+
+
+def phone_playable(equip):
+    """Truly playable with only a phone: no physical props required, unless
+    a phone/app/browser alternative is listed (e.g. 'cards or free app')."""
+    e = equip.lower()
+    if not re.search(r"phone|browser|app|nothing|timer|voice", e):
+        return False  # PC/console-only games aren't phone-playable either
+    if not PHYSICAL_EQUIP.search(e):
+        return True
+    return bool(re.search(r"\bor\b[^/]*(?:app|browser|phone)|"
+                          r"(?:app|browser|phone)[^/]*\bor\b", e))
+
+
 def pick_games(party, slot_minutes=40, limit=5, exclude=()):
     """Deterministic tool: filter + score the game library for this group."""
     players = party.get("players", 6)
@@ -216,6 +252,8 @@ def pick_games(party, slot_minutes=40, limit=5, exclude=()):
     for name, min_p, max_p, mins, gtype, diff, equip, tags in GAMES:
         if name in exclude or not (min_p <= players <= max_p):
             continue
+        if party.get("phone_only") and not phone_playable(equip):
+            continue  # hard constraint: no cards/paper/board props
         score = 50
         if party.get("online"):
             score += 25 if "online" in tags else -40
@@ -226,9 +264,7 @@ def pick_games(party, slot_minutes=40, limit=5, exclude=()):
             if dislike in tags or dislike == gtype:
                 score -= 80  # effectively excluded when alternatives exist
         if party.get("phone_only"):
-            phone_ok = any(k in equip.lower() for k in
-                           ("phone", "browser", "app", "nothing", "paper"))
-            score += 30 if phone_ok else -45
+            score += 30  # already hard-filtered to phone-playable above
         if party.get("beginners"):
             score += 20 if diff == "easy" else (-25 if diff == "hard" else -5)
             if "beginners" in tags:
@@ -261,8 +297,34 @@ def allocate(total_minutes, weights):
     return mins
 
 
-def schedule_blocks(total_minutes, has_gift):
-    """Deterministic tool: exact-minute run sheet; no gift block without names."""
+def schedule_blocks(total_minutes, has_gift, no_match=False, players=None):
+    """Deterministic tool: exact-minute run sheet; no gift block without names.
+
+    no_match: no library game fits the hard filters (e.g. 40 people online
+    $0) - say so and suggest splitting into groups instead of repeating
+    filler blocks.
+    """
+    if no_match:
+        who = f"{players} players" if players else "this group"
+        defs = [(f"split into groups of 6-8 + icebreaker "
+                 f"(no single library game fits {who} under these constraints)", 0.15),
+                ("group games in parallel rooms/tables - host rotates", 0.40)]
+        if has_gift:
+            defs.append(("Secret Santa reveal + snack break", 0.15))
+            defs += [("regroup: group winners face off / relax a constraint "
+                      "(budget, online, group size) for more picks", 0.20),
+                     ("wrap-up + awards", 0.10)]
+        else:
+            defs += [("snack break", 0.10),
+                     ("regroup: group winners face off / relax a constraint "
+                      "(budget, online, group size) for more picks", 0.25),
+                     ("wrap-up + awards", 0.10)]
+        mins = allocate(total_minutes, [w for _, w in defs])
+        blocks, start = [], 0
+        for (label, _), m in zip(defs, mins):
+            blocks.append(f"{start}-{start + m} min: {label} ({m} min)")
+            start += m
+        return blocks
     defs = [("warm-up party game", 0.15), ("main game", 0.40)]
     if has_gift:
         defs.append(("Secret Santa reveal + snack break", 0.15))
@@ -289,65 +351,73 @@ def secret_santa_draw(names):
     return [(order[i], order[(i + 1) % len(order)]) for i in range(len(order))]
 
 
-def replan(text, party):
+def dropout_count(text):
+    """How many people dropped out in this message, or None."""
+    text = normalize_text(text)
+    m = re.search(
+        r"(\d+|one|two|three|four)\s*(?:people|friends|guests|players|人)?\s*"
+        r"(?:dropped|left|cancelled|canceled|can't come|cannot come|not coming|不来了|走了|临时不来)",
+        text.lower()) or re.search(r"(?:有人|两个人|2个人).{0,4}(?:不来|走了)", text)
+    if not m:
+        return None
+    if m.lastindex:
+        n = WORD_NUM.get(m.group(1))
+        if n is not None:
+            return n
+        try:
+            return int(m.group(1))
+        except (TypeError, ValueError):
+            pass
+    return 2
+
+
+def minutes_left_in(text):
+    """'only 90 minutes left' / '只剩90分钟' -> 90, or None."""
+    m = re.search(
+        r"(?:only|just|剩下?|只有)\s*(?:have|got|left)?\s*(\d+(?:\.\d+)?)\s*"
+        r"(hours?|hrs?|小时|minutes?|mins?|分钟)", normalize_text(text).lower())
+    if not m:
+        return None
+    val = float(m.group(1))
+    return int(val * 60) if m.group(2) in ("hour", "hours", "hr", "hrs", "小时") else int(val)
+
+
+def replan(text, party, state_applied=False):
     """Deterministic tool: emergency replanning mid-night.
 
     Detects people dropping out / less time left and computes a revised
     remaining schedule with games re-filtered for the new group size.
+    With state_applied=True the party dict is already the merged session
+    state, so player math is NOT applied again (no double deduction).
     """
+    text = normalize_text(text)
     t = text.lower()
-    dropped = re.search(
-        r"(\d+|one|two|three|four)\s*(?:people|friends|guests|players|人)?\s*"
-        r"(?:dropped|left|cancelled|canceled|can't come|cannot come|not coming|不来了|走了|临时不来)",
-        t) or re.search(r"(?:有人|两个人|2个人).{0,4}(?:不来|走了)", text)
-    less_time = re.search(
-        r"(?:only|just|剩下?|只有)\s*(?:have|got|left)?\s*(\d+(?:\.\d+)?)\s*(hours?|hrs?|小时|minutes?|mins?|分钟)",
-        t)
+    dropped = dropout_count(text)
+    remaining = minutes_left_in(text)
     boring = bool(re.search(r"boring|无聊|不好玩|冷场", t))
-    if not (dropped or less_time or boring):
+    if dropped is None and remaining is None and not boring:
         return None
     out = {"emergency": True}
     players = party.get("players", 6)
     explicit = explicit_current_players(text)
-    if explicit:
+    if state_applied:
+        players = party.get("players", players)
+        if dropped is not None or explicit:
+            out["players_now"] = players
+    elif explicit:
         # Authoritative current count: never subtract dropouts again.
         players = explicit
         out["players_now"] = players
-        if party.get("names"):
-            out["secret_santa_warning"] = (
-                "Draw may include people who left; ask host before reshuffling.")
-    elif dropped:
-        n = None
-        if dropped.lastindex:
-            n = WORD_NUM.get(dropped.group(1))
-            if n is None:
-                try:
-                    n = int(dropped.group(1))
-                except (TypeError, ValueError):
-                    n = None
-        if n is None:
-            n = 2
-        players = max(2, players - n)
+    elif dropped is not None:
+        players = max(2, players - dropped)
         out["players_now"] = players
-        out["dropped"] = n
+    if dropped is not None:
+        out["dropped"] = dropped
         if party.get("names"):
             out["secret_santa_warning"] = (
                 "Draw may include people who left; ask host before reshuffling.")
-    remaining = None
-    if less_time:
-        val = float(less_time.group(1))
-        remaining = int(val * 60) if less_time.group(2) in ("hour", "hours", "hr", "hrs", "小时") else int(val)
+    if remaining is not None:
         out["minutes_left"] = remaining
-    if dropped and explicit:
-        n = None
-        if dropped.lastindex:
-            n = WORD_NUM.get(dropped.group(1))
-            if n is None:
-                try:
-                    n = int(dropped.group(1))
-                except (TypeError, ValueError):
-                    n = None
-        out["dropped"] = n if n is not None else 2
     if party.get("dislikes"):
         out["dislikes"] = party["dislikes"]
     if party.get("phone_only"):
@@ -355,17 +425,110 @@ def replan(text, party):
     if boring:
         out["swap_current_game"] = True
     new_party = dict(party, players=players)
-    out["revised_game_picks"] = pick_games(new_party, slot_minutes=30, limit=4)
+    picks = pick_games(new_party, slot_minutes=30, limit=4)
+    out["revised_game_picks"] = picks
+    if not picks:
+        out["no_matching_game"] = (
+            f"No library game fits {players} players under these constraints; "
+            "suggest splitting into groups of 6-8 or relaxing a constraint "
+            "(budget / online / group size).")
     if remaining:
         out["revised_remaining_schedule"] = schedule_blocks(
-            remaining, bool(party.get("names")))
+            remaining, bool(party.get("names")),
+            no_match=not picks, players=players)
     return out
 
 
-def tool_results(text):
-    """Run the deterministic tools on the user's message; return a prompt block."""
-    party = parse_party(text)
+# --- Multi-turn session state, keyed by sender address (in-memory) ---
+SESSION_STATE = {}
+
+
+def update_state(sender, text):
+    """Merge this turn's parsed changes into the sender's party state.
+
+    Explicit current count wins; dropouts subtract from the STORED count;
+    new explicit values override; likes/dislikes/phone/names accumulate.
+    Returns the merged party dict.
+    """
+    text = normalize_text(text)
+    parsed = parse_party(text)
+    state = SESSION_STATE.setdefault(sender, {})
+    prev_players = state.get("players")
+    explicit = explicit_current_players(text)
+    dropped = dropout_count(text)
+    if explicit:
+        state["players"] = explicit
+    elif dropped is not None and prev_players:
+        state["players"] = max(2, prev_players - dropped)
+    elif parsed.get("players"):
+        state["players"] = parsed["players"]
+    remaining = minutes_left_in(text)
+    if remaining is not None:
+        state["minutes_left"] = remaining
+        state["hours"] = remaining / 60
+    elif parsed.get("hours"):
+        state["hours"] = parsed["hours"]
+        state.pop("minutes_left", None)
+    if "budget_per_person" in parsed:
+        state["budget_per_person"] = parsed["budget_per_person"]
+    if parsed.get("online"):
+        state["online"] = True
+    elif re.search(r"in person|线下|面对面", text.lower()):
+        state["online"] = False
+    if parsed.get("beginners"):
+        state["beginners"] = parsed["beginners"]
+    likes = list(state.get("likes", []))
+    dislikes = list(state.get("dislikes", []))
+    for x in parsed.get("likes", []):
+        if x not in likes:
+            likes.append(x)
+        if x in dislikes:
+            dislikes.remove(x)
+    for x in parsed.get("dislikes", []):
+        if x not in dislikes:
+            dislikes.append(x)
+        if x in likes:
+            likes.remove(x)
+    state["likes"], state["dislikes"] = likes, dislikes
+    if parsed.get("phone_only"):
+        state["phone_only"] = True
+    if parsed.get("names"):
+        if parsed["names"] != state.get("names"):
+            state.pop("draw", None)  # roster changed: redraw next time
+        state["names"] = parsed["names"]
+    return state
+
+
+def tool_results(text, sender=None):
+    """Run the deterministic tools; return a prompt block.
+
+    With a sender, tools run on the MERGED multi-turn party state, so
+    turn-2 changes ("two dropped out, 90 minutes left") inherit turn-1
+    parameters instead of starting from scratch.
+    """
+    text = normalize_text(text)
+    if sender is not None:
+        party = dict(update_state(sender, text))
+        state_applied = True
+    else:
+        party = parse_party(text)
+        state_applied = False
     lines = []
+    if party.get("players"):
+        mins = party.get("minutes_left") or (
+            int(party["hours"] * 60) if party.get("hours") else None)
+        lines.append(
+            "Party state after update: "
+            f"{party['players']} players"
+            + (f", {mins} min {'left' if party.get('minutes_left') else 'total'}" if mins else "")
+            + (f", ${party['budget_per_person']:g} each"
+               if "budget_per_person" in party else "")
+            + (", online" if party.get("online") else ", in person")
+            + (f", {party['beginners']} beginner(s)" if party.get("beginners") else "")
+            + (f", likes {party['likes']}" if party.get("likes") else "")
+            + (f", dislikes {party['dislikes']}" if party.get("dislikes") else "")
+            + (", phone-only guest" if party.get("phone_only") else "")
+            + (f", Secret Santa: {party['names']}" if party.get("names") else ""))
     if party.get("players") or party.get("hours") or "budget_per_person" in party:
         numbers = dict(party)
         if party.get("players") and "budget_per_person" in party:
@@ -378,23 +541,40 @@ def tool_results(text):
                 "reserve": round(total - round(total * 0.40, 2)
                                  - round(total * 0.30, 2)
                                  - round(total * 0.20, 2), 2)}
+        picks = pick_games(party)
         if party.get("hours"):
-            total_min = int(party["hours"] * 60)
+            total_min = party.get("minutes_left") or int(party["hours"] * 60)
             numbers["total_minutes"] = total_min
             numbers["schedule_blocks"] = schedule_blocks(
-                total_min, len(party.get("names", [])) >= 2)
+                total_min, len(party.get("names", [])) >= 2,
+                no_match=not picks, players=party.get("players"))
         lines.append(
             f"Computed plan numbers (trust these, do not recompute): {numbers}")
-        lines.append(
-            "Game picks from library tool (recommend from these, explain why): "
-            f"{pick_games(party)}")
-    draw = secret_santa_draw(party.get("names", []))
+        if picks:
+            lines.append(
+                "Game picks from library tool (recommend from these, explain why): "
+                f"{picks}")
+        else:
+            lines.append(
+                "NO MATCHING GAME in library under these hard constraints "
+                f"({party.get('players')} players, online={bool(party.get('online'))}, "
+                f"budget/person={party.get('budget_per_person')}, "
+                f"phone_only={bool(party.get('phone_only'))}): do not invent "
+                "picks; suggest splitting into groups of 6-8 or relaxing a "
+                "constraint.")
+    # Draw once per roster; later turns reuse the stored draw.
+    if sender is not None and SESSION_STATE.get(sender, {}).get("draw"):
+        draw = SESSION_STATE[sender]["draw"]
+    else:
+        draw = secret_santa_draw(party.get("names", []))
+        if sender is not None and draw:
+            SESSION_STATE[sender]["draw"] = draw
     if draw:
         pairs = "; ".join(f"{g} -> {r}" for g, r in draw)
         lines.append(
             "Secret Santa draw already executed by tool (reveal privately, "
             f"one person at a time): {pairs}")
-    revised = replan(text, party)
+    revised = replan(text, party, state_applied=state_applied)
     if revised:
         lines.append(
             "EMERGENCY REPLAN computed by tool (present as the new plan): "
@@ -426,7 +606,7 @@ async def handle_message(ctx: Context, sender: str, msg: ChatMessage):
     )
     if not msg.text():
         return
-    tools = tool_results(msg.text())
+    tools = tool_results(msg.text(), sender=str(sender))
     system = SYSTEM_PROMPT + (f"\n\nTOOL RESULTS:\n{tools}" if tools else "")
     messages = [
         {"role": "system", "content": system},
