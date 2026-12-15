@@ -213,8 +213,10 @@ const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,te
 function parseInput(text){
   const t=" "+text.toLowerCase()+" ";
   const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],dislikes:[],phoneOnly:false,names:[]};
-  let m=t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)?\b/)
-    ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个)?(?:人|位|朋友)?/)
+  /* Unit validated: "only 90 minutes" / "只剩90分钟" is time, never players. */
+  let m=t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)\b/)
+    ||t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?)\s*(\d+)\b(?!\s*(?:minutes?|mins?|hours?|hrs?|dollars?|bucks?|%))/)
+    ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))/)
     ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
   if(m)out.players=Math.max(2,Math.min(40,+m[1]));
   m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)/)||t.match(/(\d+(?:\.\d+)?)\s*h\b/);
@@ -229,7 +231,7 @@ function parseInput(text){
   m=t.match(/(\d+|one|two|three|four|five)\s*beginners?/)||text.match(/(\d+|[两二三四五])\s*个?新手/);
   if(m)out.beginners=WORDNUM[m[1]]||+m[1]||0;
   else if(/beginner|新手|没玩过/.test(t))out.beginners=1;
-  const NEG=/(doesn't|does not|don't|do not|didn't|\bnot\b|\bno\b|never|hate|hates|dislike|dislikes|avoid|isn't into|aren't into|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)/;
+  const NEG=/(\bdoesn't\b|\bdoes not\b|\bdon't\b|\bdo not\b|\bdidn't\b|\bnot\b|\bno\b|\bnever\b|\bhates?\b|\bdislikes?\b|\bavoid\b|\bisn't into\b|\baren't into\b|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)/;
   for(const[kw,tag]of[["co-op","co-op"],["coop","co-op"],["cooperative","co-op"],["合作","co-op"],["party","party"],["派对","party"],["competitive","competitive"],["对抗","competitive"],["竞争","competitive"],["video","video"],["电子游戏","video"],["switch","video"],["board","board"],["桌游","board"],["strategy","strategy"],["策略","strategy"],["trivia","trivia"],["drawing","drawing"],["画画","drawing"]]){
     let idx=0;
     while((idx=t.indexOf(kw,idx))>=0){
@@ -242,7 +244,7 @@ function parseInput(text){
     }
   }
   out.likes=out.likes.filter(x=>!out.dislikes.includes(x));
-  out.phoneOnly=/only (?:has|have|got)? ?a phone|phone only|只有(?:一[部台个])?手机|只能用手机/.test(t);
+  out.phoneOnly=/only (?:has|have|got)? ?an? ?(?:smartphone|mobile phone|phone)|(?:smartphone|mobile phone|phone)s? only|mobile only|only (?:smartphones|mobile phones|phones)\b|只有(?:一[部台个])?(?:智能)?手机|只能用(?:智能)?手机/.test(t);
   const nm=text.match(/(?:secret santa|礼物交换|抽签)\s*[:：]\s*([^\n.;。]+)/i);
   if(nm)out.names=[...new Set(nm[1].split(/,|、|，|\band\b|和/).map(s=>s.trim()).filter(Boolean))];
   return out;
@@ -684,6 +686,7 @@ $("planOwnBtn").addEventListener("click",()=>{
   /* Fresh start: never inherit the host's input or guest names. */
   $("input").value="6 friends, starts 7pm, 3 hours, $15 each, in person, we love co-op and party games, two beginners";
   overrides={};parsed=parseInput($("input").value);sharedView=false;draw={};revealed=new Set();
+  history.replaceState(null,"",location.pathname+location.search); /* refresh must not return to shared plan */
   document.body.classList.remove("shared");syncChips();makePlan();
   $("heroCard").scrollIntoView({behavior:"smooth"});
 });

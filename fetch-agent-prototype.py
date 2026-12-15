@@ -51,7 +51,13 @@ SYSTEM_PROMPT = (
     "core value: you keep the night running when reality changes.\n"
     "Respect dislikes and device constraints from tool results (e.g. "
     "someone who dislikes competitive games, or only has a phone). "
-    "Trust tool numbers exactly; never recompute them. Be concrete and "
+    "Division of labor: you understand the natural language - intent, "
+    "preferences, constraints and how the situation changed; the "
+    "deterministic tools compute budget, time allocation, game filtering "
+    "and the draw. Trust tool numbers and never recompute them; but if a "
+    "tool parse clearly conflicts with the user's obvious intent, briefly "
+    "state your corrected understanding and use the corrected values. "
+    "Be concrete and "
     "decisive: pick, do not list ten options. Keep it warm, funny and "
     "brief. If asked about unrelated topics, politely steer back to "
     "running the game night."
@@ -109,8 +115,9 @@ PREF_VOCAB = [("co-op", "co-op"), ("coop", "co-op"), ("cooperative", "co-op"),
               ("策略", "strategy"), ("trivia", "trivia"), ("drawing", "drawing"),
               ("画画", "drawing")]
 NEG_RE = re.compile(
-    r"(doesn'?t|does not|don'?t|do not|didn'?t|not|no|never|hate|hates|dislike|"
-    r"dislikes|avoid|isn'?t into|aren'?t into|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)")
+    r"(\bdoesn'?t\b|\bdoes not\b|\bdon'?t\b|\bdo not\b|\bdidn'?t\b|\bnot\b|"
+    r"\bno\b|\bnever\b|\bhates?\b|\bdislikes?\b|\bavoid\b|\bisn'?t into\b|"
+    r"\baren'?t into\b|不喜欢|不要|讨厌|别|不想|不爱|没兴趣)")
 
 
 def parse_preferences(text):
@@ -141,10 +148,16 @@ def parse_preferences(text):
 def explicit_current_players(text):
     """'now 4 players' / 'we're 4' / '剩下4人' - current count, authoritative."""
     t = text.lower()
+    # Unit after the number is validated: "only 90 minutes" / "只剩90分钟"
+    # is remaining TIME, never a player count.
     m = (re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
                    r"it(?:'s| is)(?: now)?|only)\s*(\d+)\s*"
-                   r"(?:players|people|friends|guests|of us)?\b", t)
-         or re.search(r"(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个)?(?:人|位|朋友)?", text)
+                   r"(?:players|people|friends|guests|of us)\b", t)
+         or re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
+                      r"it(?:'s| is)(?: now)?)\s*(\d+)\b"
+                      r"(?!\s*(?:minutes?|mins?|hours?|hrs?|dollars?|bucks?|%))", t)
+         or re.search(r"(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*"
+                      r"(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))", text)
          or re.search(r"(\d+)\s*(?:个)?人(?:了|啦)", text))
     if m:
         return max(2, min(40, int(m.group(1))))
@@ -184,7 +197,10 @@ def parse_party(text):
         out["beginners"] = 1
     out["likes"], out["dislikes"] = parse_preferences(text)
     out["phone_only"] = bool(re.search(
-        r"only (?:has|have|got)? ?a phone|phone only|只有(?:一[部台个])?手机|只能用手机", t))
+        r"only (?:has|have|got)? ?an? ?(?:smartphone|mobile phone|phone)|"
+        r"(?:smartphone|mobile phone|phone)s? only|mobile only|"
+        r"only (?:smartphones|mobile phones|phones)\b|"
+        r"只有(?:一[部台个])?(?:智能)?手机|只能用(?:智能)?手机", t))
     m = re.search(r"(?:secret santa|礼物交换|抽签)\s*[:：]\s*([^\n.;。]+)", text, re.I)
     names = []
     if m:
