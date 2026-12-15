@@ -163,16 +163,22 @@ def explicit_current_players(text):
     # is remaining TIME, never a player count.
     # "We have 6 players left" = 6 REMAINING (authoritative), while
     # "Two friends left" = 2 dropped out. Remaining patterns first.
-    m = (re.search(r"(?:we have|there are|have|got)\s*(\d+)\s*"
-                   r"(?:players|people|friends|guests)\s*(?:left|remaining)\b", t)
-         or re.search(r"(\d+)\s*(?:players|people|guests)\s*"
-                      r"(?:left|remaining)\b", t)
-         or re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
+    # Priority: explicit CURRENT count > explicit REMAINING > dropout.
+    # "2 players left, so we're now 6 players" -> 6 (now-count wins);
+    # "2 players left the party" is a DROPOUT, never a remaining count:
+    # remaining patterns must not be followed by "the party/game" or "early".
+    _not_leaving = r"(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)"
+    m = (re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
                    r"it(?:'s| is)(?: now)?|only)\s*(\d+)\s*"
                    r"(?:players|people|friends|guests|of us)\b", t)
          or re.search(r"(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|"
                       r"it(?:'s| is)(?: now)?)\s*(\d+)\b"
                       r"(?!\s*(?:minutes?|mins?|hours?|hrs?|dollars?|bucks?|%))", t)
+         or re.search(r"(?:we have|there are|have|got)\s*(\d+)\s*"
+                   r"(?:players|people|friends|guests)\s*(?:left|remaining)\b"
+                   + _not_leaving, t)
+         or re.search(r"(\d+)\s*(?:players|people|guests)\s*"
+                      r"(?:left|remaining)\b" + _not_leaving, t)
          or re.search(r"(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*"
                       r"(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))", text)
          or re.search(r"(\d+)\s*(?:个)?人(?:了|啦)", text))
@@ -392,11 +398,16 @@ def dropout_count(text):
     # "6 players left/remaining" is a remaining count, not a dropout;
     # strip those phrases so "left" there can't be read as leaving.
     # ("Two friends left" stays: friends-left is a dropout.)
+    # ...but "2 players left the party/game" or "left early" IS a dropout:
+    # don't strip those, or the leaving count would vanish.
+    _not_leaving = r"(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)"
     text = re.sub(r"(?:we have|there are|have|got)?\s*\d+\s*"
-                  r"(?:players|people|guests)\s*(?:left|remaining)\b",
+                  r"(?:players|people|guests)\s*(?:left|remaining)\b"
+                  + _not_leaving,
                   " ", text.lower())
     text = re.sub(r"(?:we have|there are|have|got)\s*\d+\s*"
-                  r"(?:friends)\s*(?:left|remaining)\b", " ", text)
+                  r"(?:friends)\s*(?:left|remaining)\b" + _not_leaving,
+                  " ", text)
     m = re.search(
         r"(\d+|one|two|three|four)\s*(?:people|friends|guests|players|人)?\s*"
         r"(?:dropped|left|cancelled|canceled|can't come|cannot come|not coming|不来了|走了|临时不来)",

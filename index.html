@@ -216,10 +216,13 @@ function parseInput(text){
   const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],dislikes:[],phoneOnly:false,names:[]};
   /* Unit validated: "only 90 minutes" / "只剩90分钟" is time, never players. */
   /* "6 players left" = remaining; "2 friends left" = dropout, not size. */
-  let m=t.match(/(?:we have|there are|have|got)\s*(\d+)\s*(?:players|people|friends|guests)\s*(?:left|remaining)\b/)
-    ||t.match(/(\d+)\s*(?:players|people|guests)\s*(?:left|remaining)\b/)
-    ||t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)\b/)
+  /* Priority: explicit current > explicit remaining > dropout.
+     "2 players left, so we're now 6" -> 6; "2 players left the party"
+     is a dropout, so remaining patterns reject "the party/game"/"early". */
+  let m=t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?|only)\s*(\d+)\s*(?:players|people|friends|guests|of us)\b/)
     ||t.match(/(?:now|currently|down to|left with|we(?:'re| are)(?: now)?|it(?:'s| is)(?: now)?)\s*(\d+)\b(?!\s*(?:minutes?|mins?|hours?|hrs?|dollars?|bucks?|%))/)
+    ||t.match(/(?:we have|there are|have|got)\s*(\d+)\s*(?:players|people|friends|guests)\s*(?:left|remaining)\b(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)/)
+    ||t.match(/(\d+)\s*(?:players|people|guests)\s*(?:left|remaining)\b(?!\s+(?:the\s+(?:party|game|group|night)|early)\b)/)
     ||text.match(/(?:剩下|只剩|现在|目前)(?:还有)?\s*(\d+)\s*(?:个人|个朋友|人|位|朋友|个(?!\s*(?:小时|分钟|美元)))/)
     ||t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|个人|人|位|名)(?!\s*(?:dropped|left|cancelled|canceled|走了|不来了))/)||t.match(/(?:for|with)\s+(\d+)\b/);
   if(m)out.players=Math.max(2,Math.min(40,+m[1]));
