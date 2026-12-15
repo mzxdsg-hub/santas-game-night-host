@@ -18,7 +18,7 @@ Built for the Merry Shipmas Fetch.ai / ASI:One challenge
   into players, duration, budget, start time, online/in-person, beginners,
   tastes and Secret Santa names. Scenario presets: family, friends, office,
   online.
-- **Real game library** — 40 games (party / board / video / co-op) scored
+- **Real game library** — 45 games (party / board / video / co-op) scored
   deterministically by player count, slot length, tastes, beginners and
   online play, each pick with a "why this fits" explanation and a Swap
   button for the next-best option.

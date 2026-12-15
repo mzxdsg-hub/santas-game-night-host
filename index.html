@@ -38,13 +38,20 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 .host{display:none;background:linear-gradient(180deg,#123524,#081f16);border:2px solid #ffd97a66}
 .host.on{display:block}.round{color:#ffd97a;letter-spacing:.12em;font-weight:800;text-align:center}
 .biggame{font-size:clamp(1.8rem,5vw,2.8rem);font-weight:900;text-align:center;margin:10px 0 2px}
-.timer{font-size:clamp(3rem,10vw,5rem);font-weight:900;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
+.timer{font-size:clamp(3.4rem,12vw,6.2rem);font-weight:900;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0}
 .score{display:flex;justify-content:center;gap:28px;align-items:center;font-size:1.2rem;margin:14px 0;flex-wrap:wrap}
 .score button{width:38px;height:38px;border-radius:50%;border:1px solid #ffd97a66;background:#ffffff12;color:#ffd97a;font-size:1.2rem;cursor:pointer}
 .controls{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:16px 0}
 .emerg{border-top:1px dashed #ffd97a55;margin-top:18px;padding-top:16px;text-align:center}
 .note{background:#ffd97a18;border:1px solid #ffd97a44;border-radius:14px;padding:12px 16px;line-height:1.6;margin:12px 0;display:none}
 #console{display:none}footer{color:#b9b096;font-size:.9rem;margin-top:26px;line-height:1.7}footer a{color:#ffd97a}
+#trace{list-style:none;padding:0;margin:12px 0}#trace li{padding:5px 0;color:#cdeeda;opacity:0;animation:traceIn .35s forwards}@keyframes traceIn{to{opacity:1}}
+.compare{width:100%;margin:10px 0}.compare td,.compare th{border-top:1px solid #ffffff2b}
+#revealOverlay{position:fixed;inset:0;background:#04150ee8;display:none;align-items:center;justify-content:center;z-index:50;padding:20px}
+#revealOverlay.on{display:flex}.reveal-box{background:linear-gradient(180deg,#173d2b,#0b2418);border:2px solid #ffd97a66;border-radius:24px;padding:34px;text-align:center;max-width:420px;width:100%}
+.gift{font-size:4.5rem;margin:10px}.receiver{font-size:2rem;font-weight:900;color:#ffd97a;min-height:2.6rem}
+.host:fullscreen{background:#081f16;padding:34px;overflow:auto}.timer.pulse{color:#ff8f7d;animation:pulse 1s infinite}@keyframes pulse{50%{transform:scale(1.06)}}
+.nextup{text-align:center;color:#cfc7ae;margin:6px 0}
 @media(max-width:640px){.block{grid-template-columns:1fr}.bar-row{grid-template-columns:76px 1fr 64px}main{padding-top:28px}}
 </style></head>
 <body><div class="snow"></div><main>
@@ -74,7 +81,7 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 
 <section id="console">
 <div class="card"><h2>🎄 Your night, run by Santa</h2><p class="sub" id="planSub"></p>
-<div class="stats" id="stats"></div><div id="timeline"></div>
+<ul id="trace"></ul><div class="stats" id="stats"></div><div id="timeline"></div>
 <div class="controls" style="justify-content:flex-start">
 <button class="btn" id="startHost">▶ Start hosting</button>
 <button class="btn ghost" id="shareBtn">🔗 Copy share link</button>
@@ -87,7 +94,7 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 <p class="sub" style="text-align:center" id="hostMeta"></p>
 <div class="timer" id="hostTimer">00:00</div>
 <div class="score"><span>🔴 Red <button id="rMinus">−</button> <b id="rScore">0</b> <button id="rPlus">+</button></span><span>:</span><span><b id="bScore">0</b> <button id="bMinus">−</button> Blue 🔵 <button id="bPlus">+</button></span></div>
-<div class="controls"><button class="btn ghost" id="pauseBtn">⏸ Pause</button><button class="btn" id="nextBtn">Next block →</button><button class="btn dark" id="exitHost">Exit hosting</button></div>
+<p class="nextup" id="hostNext"></p><div class="controls"><button class="btn dark" id="fsBtn">⛶ Fullscreen</button><button class="btn ghost" id="pauseBtn">⏸ Pause</button><button class="btn" id="nextBtn">Next block →</button><button class="btn dark" id="exitHost">Exit hosting</button></div>
 <div class="emerg"><p class="sub">😱 Something changed?</p>
 <div class="controls"><button class="btn dark" id="emDrop">2 people dropped</button><button class="btn dark" id="emTime">Only 90 min left</button><button class="btn dark" id="emBoring">Game is boring</button></div>
 <div class="note" id="hostNote"></div></div>
@@ -98,14 +105,22 @@ td input{width:64px;background:#00000038;border:1px solid #ffffff2b;border-radiu
 <p id="shopTotal"></p></div>
 
 <div class="card" id="santaCard"><h2>🎁 Secret Santa — private reveal</h2>
-<p class="sub">Nobody sees the full draw. Hand the phone to each person: they tap Reveal, confirm it's them, and only their receiver shows.</p>
+<p class="sub">Pass-the-phone reveal: each person picks their name, holds the gift to see only their receiver, and it hides on release (or after 5 seconds). This prevents accidental peeking; it can't verify identity.</p>
+<p class="sub" id="revealProgress"></p>
 <div class="reveal-grid" id="revealGrid"></div>
 <p style="margin-top:16px"><button class="btn dark small" id="reshuffle">🔀 Reshuffle draw</button></p></div>
 
 <div class="card"><h2>💌 Invitation</h2><div class="invite" id="invite"></div>
 <p style="margin-top:14px"><button class="btn ghost" id="copyInvite">Copy invitation text</button></p></div>
 </section>
-<footer>Built for Merry Shipmas, Fetch.ai challenge — <i>Build an AI Agent That Gets Hired.</i> This page runs the same deterministic tools as the agent (game library scoring, exact schedule/budget math, private draw, emergency replanning) right in your browser; the full conversational agent lives on Agentverse / ASI:One as <code>@santas-game-night-ho</code>. Code: <a href="https://github.com/mzxdsg-hub/santas-game-night-host">github.com/mzxdsg-hub/santas-game-night-host</a></footer>
+<div id="revealOverlay" role="dialog" aria-modal="true"><div class="reveal-box">
+<div class="round" id="revealWho"></div><div class="gift">🎁</div>
+<div class="receiver" id="revealName">Press &amp; hold to open</div>
+<p class="sub">Hold the button — your receiver shows only while you hold. Release and it hides.</p>
+<button class="btn" id="holdReveal">✋ Press &amp; hold</button>
+<p><button class="btn dark small" id="closeReveal">Done — pass the phone</button></p>
+</div></div>
+<footer>Built for Merry Shipmas, Fetch.ai challenge — <i>Build an AI Agent That Gets Hired.</i> This page runs deterministic tools in your browser (game-library scoring tuned for the web demo, exact schedule/budget math, private draw, emergency replanning); the Agentverse agent uses the same approach with its own scoring weights, so picks may differ slightly; the full conversational agent lives on Agentverse / ASI:One as <code>@santas-game-night-ho</code>. Code: <a href="https://github.com/mzxdsg-hub/santas-game-night-host">github.com/mzxdsg-hub/santas-game-night-host</a></footer>
 </main>
 <script>
 "use strict";
@@ -151,7 +166,11 @@ const GAMES=[
 ["Gingerbread house contest",2,12,40,"party","easy","kits / biscuits","buy","party creative christmas beginners"],
 ["White Elephant gift steal",4,20,30,"party","easy","wrapped gifts","free","party christmas gift"],
 ["Karaoke battle",3,20,40,"party","easy","TV / phone app","free","party music beginners"],
-["Board Game Arena night",2,8,50,"video","easy","browser","free","board online video beginners"]
+["Board Game Arena night",2,8,50,"video","easy","browser","free","board online video beginners"],
+["Wordle / Connections race",2,8,10,"video","easy","browser / phones","free","video word online beginners"],
+["20 Questions",2,10,10,"party","easy","nothing / voice chat","free","party guessing online beginners"],
+["Battleship online",2,2,15,"video","easy","browser","free","video competitive online"],
+["Chess blitz (lichess)",2,8,15,"board","medium","browser","free","board competitive online strategy"]
 ].map(a=>({name:a[0],minP:a[1],maxP:a[2],mins:a[3],type:a[4],difficulty:a[5],equipment:a[6],cost:a[7],tags:a[8]}));
 
 const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,两:2,二:2,三:3,四:4,五:5,六:6,七:7,八:8,九:9,十:10};
@@ -160,7 +179,7 @@ const WORDNUM={one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,te
 function parseInput(text){
   const t=" "+text.toLowerCase()+" ";
   const out={players:6,hours:3,budget:15,startHour:19,startMin:0,online:false,beginners:0,likes:[],names:[]};
-  let m=t.match(/(\d+)\s*(?:friends|people|players|guests|个朋友|位朋友|人|位)/)||t.match(/(?:for|with)\s+(\d+)\b/);
+  let m=t.match(/(\d+)\s*(?:family members|members|friends|people|players|guests|attendees|adults|kids|个朋友|位朋友|位家人|家人|成员|人|位|名)/)||t.match(/(?:for|with)\s+(\d+)\b/);
   if(m)out.players=Math.max(2,Math.min(40,+m[1]));
   m=t.match(/(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|小时)/)||t.match(/(\d+(?:\.\d+)?)\s*h\b/);
   if(m)out.hours=Math.max(0.5,Math.min(10,+m[1]));
@@ -182,12 +201,13 @@ function parseInput(text){
 }
 function scoreGame(g,p,slotMins){
   if(p.players<g.minP||p.players>g.maxP)return -999;
+  if(p.online&&!g.tags.includes("online"))return -999; /* hard: must work online */
+  if(p.budget===0&&g.cost!=="free")return -999; /* hard: $0 means free/owned only */
   let s=50;
-  if(p.online)s+=g.tags.includes("online")?25:-40;
   for(const l of p.likes)if(g.tags.includes(l)||g.type===l)s+=18;
   if(p.beginners>0)s+=g.difficulty==="easy"?20:g.difficulty==="hard"?-25:-5;
   if(g.tags.includes("beginners"))s+=p.beginners>0?10:2;
-  s-=Math.abs(g.mins-slotMins)*0.35;
+  if(g.mins<=slotMins)s+=15-Math.abs(g.mins-slotMins)*0.2;else s-=(g.mins-slotMins)*1.2; /* prefer fitting the slot */
   if(g.cost==="free")s+=4;
   return Math.round(s);
 }
@@ -196,12 +216,13 @@ function rankGames(p,slotMins,exclude){
     .map(g=>({g,score:scoreGame(g,p,slotMins)})).filter(x=>x.score>-999)
     .sort((a,b)=>b.score-a.score||a.g.name.localeCompare(b.g.name));
 }
-function whyGame(g,p){
+function whyGame(g,p,slotMins){
   const bits=[`fits ${p.players} players (${g.minP}–${g.maxP})`,`~${g.mins} min`,`${g.difficulty}`];
   const hit=p.likes.filter(l=>g.tags.includes(l)||g.type===l);
   if(hit.length)bits.push("matches your "+hit.join(" + ")+" vibe");
   if(p.beginners>0&&g.difficulty==="easy")bits.push("kind to beginners");
   if(p.online&&g.tags.includes("online"))bits.push("works online");
+  if(slotMins&&g.mins>slotMins)bits.push(`quick mode: play a shortened ${slotMins}-min version (full game ~${g.mins} min)`);
   bits.push("needs "+g.equipment);
   return bits.join(" · ");
 }
@@ -257,6 +278,7 @@ const PRESETS={
  online:"5 friends, starts 8pm, 2.5 hours, $0 each, online, co-op and video games, Secret Santa: Ann, Ben, Cara, Dan, Eve"};
 let parsed=parseInput($("input").value),overrides={},plan=null,shop=[],draw={};
 let host={idx:0,left:0,timer:null,paused:false,red:0,blue:0};
+let revealed=new Set(),undoSnap=null,revealFor=null,revealHoldTimer=null,revealHideTimer=null;
 
 function currentParams(){
   const p={...parsed};
@@ -283,17 +305,27 @@ $("copyMsg").addEventListener("click",e=>{navigator.clipboard.writeText($("input
 function gameByName(n){return GAMES.find(g=>g.name===n);}
 function makePlan(){
   const p=currentParams(),totalMins=Math.round(p.hours*60);
-  plan={p,totalMins,blocks:buildBlocks(p,totalMins)};
+  plan={p,totalMins,blocks:buildBlocks(p,totalMins),budgetMode:"perPerson"};
+  revealed=new Set();
   draw=p.names.length>=2?drawPairs(p.names):{};
   const total=Math.round(p.players*p.budget*100)/100;
   plan.total=total;plan.split=budgetSplit(total);
   shop=plan.split.slice(0,3).map(s=>({item:s.label==="Snacks"?"Chips, cookies, candy":s.label==="Drinks"?"Soda / juice / cocoa":"Winner's prize",qty:1,price:s.amount,done:false}));
   if(total===0)shop=[{item:"Bring-your-own snacks (potluck)",qty:1,price:0,done:false}];
+  const mainBlock=plan.blocks.find(b=>b.kind==="main");
+  const eligible=mainBlock?rankGames(p,mainBlock.mins,[]).length:0;
+  plan.trace=[`✓ Identified ${p.players} players`,`✓ Detected ${p.beginners} beginner(s)`,
+   `✓ Filtered ${GAMES.length} games → ${eligible} that fit ${p.players} players${p.online?", online":""}${p.budget===0?", $0 budget":""}`,
+   `✓ Matched preferences${p.likes.length?": "+p.likes.join(", "):" (open to anything)"}`,
+   `✓ Allocated exactly ${totalMins} minutes across ${plan.blocks.length} blocks`,
+   `✓ Balanced $${total.toFixed(2)} budget`,
+   ...(p.names.length>=2?[`✓ Generated Secret Santa draw for ${p.names.length} (kept private)`]:[])];
   render();$("console").style.display="block";
   $("console").scrollIntoView({behavior:"smooth"});
 }
 function render(){
   const{p,blocks,total}=plan;
+  $("trace").innerHTML=(plan.trace||[]).map((t,i)=>`<li style="animation-delay:${i*0.18}s">${t}</li>`).join("");
   $("planSub").textContent=`${p.online?"Online":"In person"} · starts ${clock(p.startHour,p.startMin,0)} · ${p.likes.length?"likes: "+p.likes.join(", "):"open to anything"}${p.beginners?" · "+p.beginners+" beginner(s)":""}`;
   $("stats").innerHTML=`<span class="stat">👥 <b>${p.players}</b> guests</span><span class="stat">🕐 <b>${plan.totalMins}</b> min</span><span class="stat">💰 <b>$${total.toFixed(2)}</b> total</span>${p.names.length>=2?`<span class="stat">🎁 <b>${p.names.length}</b> in Secret Santa</span>`:""}`;
   let off=0;
@@ -302,7 +334,7 @@ function render(){
     const end=clock(p.startHour,p.startMin,off);
     let inner=`<div class="gname">${b.done?"✅ ":""}${b.label}</div>`;
     if(b.cands&&b.cands.length){const g=gameByName(b.cands[b.pick]);
-      inner+=`<div class="gname" style="color:#ffd97a">${g.name}</div><div class="meta">${g.type} · ${g.minP}–${g.maxP} players · ~${g.mins} min · ${g.difficulty} · ${g.equipment} · ${g.cost==="free"?"free":"bring/buy"}</div><div class="why">Why: ${whyGame(g,p)}.</div><p><button class="btn dark small" data-swap="${i}">🔀 Swap game</button></p>`;}
+      inner+=`<div class="gname" style="color:#ffd97a">${g.name}</div><div class="meta">${g.type} · ${g.minP}–${g.maxP} players · ~${g.mins} min · ${g.difficulty} · ${g.equipment} · ${g.cost==="free"?"free":"bring/buy"}</div><div class="why">Why: ${whyGame(g,p,b.mins)}.</div><p><button class="btn dark small" data-swap="${i}">🔀 Swap game</button></p>`;}
     else if(b.kind==="gift")inner+=`<div class="why">Private reveals below — nobody sees the full draw. Gift budget is personal, separate from the party budget.</div>`;
     else if(b.kind==="break")inner+=`<div class="why">Refill drinks, bathroom, brag about the last round.</div>`;
     else inner+=`<div class="why">Crown the night's champion, group photo, leftovers draft.</div>`;
@@ -316,13 +348,9 @@ function render(){
   renderShop();
   /* secret santa */
   $("santaCard").style.display=p.names.length>=2?"block":"none";
-  $("revealGrid").innerHTML=p.names.map(n=>`<div class="person"><b>${n}</b><button class="btn ghost small" data-reveal="${n}">🎁 Reveal mine</button><div class="meta" id="rev-${CSS.escape(n)}"></div></div>`).join("");
-  document.querySelectorAll("[data-reveal]").forEach(btn=>btn.addEventListener("click",()=>{
-    const n=btn.dataset.reveal;
-    if(!confirm(`Are you ${n}? Only you should see this.`))return;
-    $("rev-"+CSS.escape(n)).innerHTML=`You give to <b style="color:#ffd97a">${draw[n]}</b> 🎄`;
-    btn.textContent="Shown ✓";
-  }));
+  $("revealProgress").textContent=p.names.length>=2?`${revealed.size} / ${p.names.length} revealed`:"";
+  $("revealGrid").innerHTML=p.names.map(n=>`<div class="person"><b>${n}</b><div class="meta">${revealed.has(n)?"✓ viewed":"⏳ waiting to reveal"}</div><button class="btn ghost small" data-reveal="${n}">🎁 I'm ${n}</button></div>`).join("");
+  document.querySelectorAll("[data-reveal]").forEach(btn=>btn.addEventListener("click",()=>openReveal(btn.dataset.reveal)));
   /* invitation */
   const acts=blocks.filter(b=>b.cands&&b.cands.length).map(b=>b.cands[b.pick]).join(" · ");
   $("invite").innerHTML=`<div>🎄 You're Invited! 🎄</div><h3>Christmas Game Night</h3><p>Dec 24 · ${clock(p.startHour,p.startMin,0)} · ${p.online?"Online":"In person"}<br>${p.players} friends · ${plan.totalMins} minutes of games<br>${acts}${p.names.length>=2?"<br>🎁 Secret Santa included":""}<br><br><i>Hosted by Santa AI — you bring the friends, I'll run the night.</i></p>`;
@@ -335,18 +363,43 @@ function renderShop(){
   document.querySelectorAll("[data-shop-qty]").forEach(el=>el.addEventListener("change",()=>{shop[+el.dataset.shopQty].qty=Math.max(0,+el.value||0);renderShop();}));
   document.querySelectorAll("[data-shop-price]").forEach(el=>el.addEventListener("change",()=>{shop[+el.dataset.shopPrice].price=Math.max(0,+el.value||0);renderShop();}));
 }
-$("reshuffle").addEventListener("click",()=>{draw=drawPairs(plan.p.names);render();});
+$("reshuffle").addEventListener("click",()=>{draw=drawPairs(plan.p.names);revealed=new Set();render();});
 $("planBtn").addEventListener("click",makePlan);
+
+/* ---------- Pass-the-phone private reveal ---------- */
+function openReveal(name){
+  revealFor=name;$("revealWho").textContent="FOR "+name.toUpperCase()+" ONLY";
+  $("revealName").textContent="Press & hold to open";$("revealOverlay").classList.add("on");
+}
+function closeReveal(){
+  clearTimeout(revealHoldTimer);clearTimeout(revealHideTimer);
+  $("revealOverlay").classList.remove("on");$("revealName").textContent="Press & hold to open";
+  revealFor=null;if(plan)render();
+}
+function showReceiver(){
+  if(!revealFor)return;
+  $("revealName").textContent="You give to "+draw[revealFor]+" 🎄";
+  revealed.add(revealFor);
+  clearTimeout(revealHideTimer);revealHideTimer=setTimeout(closeReveal,5000);
+}
+$("holdReveal").addEventListener("pointerdown",e=>{e.preventDefault();clearTimeout(revealHoldTimer);revealHoldTimer=setTimeout(showReceiver,700);});
+for(const ev of["pointerup","pointerleave","pointercancel"])
+  $("holdReveal").addEventListener(ev,()=>{clearTimeout(revealHoldTimer);if(revealed.has(revealFor))closeReveal();});
+$("holdReveal").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();showReceiver();}});
+$("closeReveal").addEventListener("click",closeReveal);
 
 /* ---------- Hosting mode ---------- */
 function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0");}
 function showHost(){
   const b=plan.blocks[host.idx];
-  if(!b){$("hostRound").textContent="🎉 NIGHT COMPLETE";$("hostGame").textContent="That's a wrap!";$("hostMeta").textContent=`Final score — Red ${host.red} : ${host.blue} Blue. Group photo time.`;$("hostTimer").textContent="00:00";return;}
+  if(!b){$("hostRound").textContent="🎉 NIGHT COMPLETE";$("hostGame").textContent="That's a wrap!";$("hostMeta").textContent=`Final score — Red ${host.red} : ${host.blue} Blue. Group photo time.`;$("hostTimer").textContent="00:00";$("hostTimer").classList.remove("pulse");$("hostNext").textContent="";return;}
   $("hostRound").textContent=`ROUND ${host.idx+1} / ${plan.blocks.length} · ${b.label.toUpperCase()}`;
   $("hostGame").textContent=b.cands&&b.cands.length?b.cands[b.pick]:b.label;
   $("hostMeta").textContent=`${b.mins} min block · ${plan.p.players} players · score Red ${host.red} : ${host.blue} Blue`;
   $("hostTimer").textContent=fmt(Math.max(0,host.left));
+  $("hostTimer").classList.toggle("pulse",host.left<=10&&host.left>0);
+  const nx=plan.blocks[host.idx+1];
+  $("hostNext").textContent=nx?`Next up: ${nx.label}${nx.cands&&nx.cands.length?" — "+nx.cands[nx.pick]:""} (${nx.mins} min)`:"Last block — finish strong!";
   $("rScore").textContent=host.red;$("bScore").textContent=host.blue;
 }
 function tick(){if(host.paused)return;host.left--;if(host.left<=0){nextBlock();return;}showHost();}
@@ -358,13 +411,14 @@ function nextBlock(){
 }
 $("startHost").addEventListener("click",()=>{
   if(!plan)makePlan();
+  if(host.timer){clearInterval(host.timer);host.timer=null;} /* single-timer guard: never stack intervals */
   host={idx:0,left:plan.blocks[0].mins*60,timer:null,paused:false,red:0,blue:0};
   plan.blocks.forEach(b=>b.done=false);
   $("hostPanel").classList.add("on");$("hostNote").style.display="none";
-  if(host.timer)clearInterval(host.timer);
   host.timer=setInterval(tick,1000);render();showHost();
   $("hostPanel").scrollIntoView({behavior:"smooth"});
 });
+$("fsBtn").addEventListener("click",()=>{const el=$("hostPanel");if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});else if(el.requestFullscreen)el.requestFullscreen().catch(()=>hostNote("Fullscreen was denied by the browser — hosting still works here."));});
 $("pauseBtn").addEventListener("click",e=>{host.paused=!host.paused;e.target.textContent=host.paused?"▶ Resume":"⏸ Pause";});
 $("nextBtn").addEventListener("click",nextBlock);
 $("exitHost").addEventListener("click",()=>{if(host.timer)clearInterval(host.timer);host.timer=null;$("hostPanel").classList.remove("on");});
@@ -372,9 +426,38 @@ for(const[id,key,d]of[["rPlus","red",1],["rMinus","red",-1],["bPlus","blue",1],[
   $(id).addEventListener("click",()=>{host[key]=Math.max(0,host[key]+d);showHost();});
 function hostNote(html){const n=$("hostNote");n.innerHTML=html;n.style.display="block";}
 /* Replan remaining blocks deterministically: keep completed, rescale time, re-filter games. */
-function replanRemaining(newTotalMins,note){
+function snapshot(){
+  return JSON.stringify({plan,shop,hostIdx:host.idx,hostLeft:host.left,red:host.red,blue:host.blue,revealed:[...revealed]});
+}
+function restoreSnap(json){
+  const d=JSON.parse(json);plan=d.plan;shop=d.shop;host.idx=d.hostIdx;host.left=d.hostLeft;
+  host.red=d.red;host.blue=d.blue;revealed=new Set(d.revealed||[]);
+  render();showHost();
+}
+function compareHTML(before,after){
+  const row=(l,b,a)=>`<tr><td>${l}</td><td>${b}</td><td>→</td><td><b>${a}</b></td></tr>`;
+  return `<b>Plan updated</b><table class="compare"><tr><th></th><th>Before</th><th></th><th>After</th></tr>`
+   +row("Players",before.players,after.players)
+   +row("Remaining time",before.remMins+"m",after.remMins+"m")
+   +row("Budget","$"+before.total.toFixed(2),after.totalLabel)
+   +row("Games replaced","—",after.replaced)
+   +row("Completed rounds",before.completed,before.completed+" (preserved)")
+   +`</table><button class="btn dark small" id="undoBtn">↩ Undo</button>`;
+}
+function wireUndo(){
+  const u=$("undoBtn");if(u)u.addEventListener("click",()=>{
+    if(undoSnap)restoreSnap(undoSnap);undoSnap=null;hostNote("↩ Undone — back to the previous plan.");});
+}
+function applyBudget(total,mode){
+  plan.total=Math.round(total*100)/100;plan.budgetMode=mode;plan.split=budgetSplit(plan.total);
+  const checked=shop.map(s=>s.done);
+  if(plan.total===0)shop=[{item:"Bring-your-own snacks (potluck)",qty:1,price:0,done:!!checked[0]}];
+  else shop=plan.split.slice(0,3).map((sp,i)=>({item:shop[i]?shop[i].item:sp.label,qty:1,price:sp.amount,done:!!checked[i]}));
+}
+function replanRemaining(newTotalMins){
   const done=plan.blocks.slice(0,host.idx);
   const remainingKinds=plan.blocks.slice(host.idx);
+  const oldPicks=remainingKinds.map(b=>b.cands&&b.cands.length?b.cands[b.pick]:null);
   const weights=remainingKinds.map(b=>Math.max(1,b.mins));
   const mins=allocate(Math.max(remainingKinds.length*5,newTotalMins),weights);
   const used=done.filter(b=>b.cands).map(b=>b.cands[b.pick]);
@@ -385,28 +468,65 @@ function replanRemaining(newTotalMins,note){
   }));
   plan.totalMins=plan.blocks.reduce((a,b)=>a+b.mins,0);
   host.left=plan.blocks[host.idx]?plan.blocks[host.idx].mins*60:0;
-  render();showHost();hostNote(note);
+  const replaced=plan.blocks.slice(host.idx).filter((b,i)=>oldPicks[i]&&(b.cands&&b.cands.length?b.cands[b.pick]:null)!==oldPicks[i]).length;
+  render();showHost();
+  return replaced;
+}
+function beforeState(){
+  return {players:plan.p.players,total:plan.total,completed:host.idx,
+    remMins:plan.blocks.slice(host.idx).reduce((a,b)=>a+b.mins,0)};
 }
 $("emDrop").addEventListener("click",()=>{
-  const before=plan.p.players;plan.p.players=Math.max(2,before-2);
-  const remMins=plan.blocks.slice(host.idx).reduce((a,b)=>a+b.mins,0);
+  undoSnap=snapshot();const before=beforeState();
+  plan.p.players=Math.max(2,before.players-2);
+  const replaced=replanRemaining(before.remMins);
+  const rescaled=Math.round(plan.p.players*plan.p.budget*100)/100;
   const santaWarn=plan.p.names.length>=2?"<br>🎁 Secret Santa: the draw may include people who left — reshuffle below if they're out.":"";
-  replanRemaining(remMins,`👥 <b>${before} → ${plan.p.players} players.</b> Remaining games re-filtered for ${plan.p.players} players; completed blocks kept.${santaWarn}`);
+  const after={players:plan.p.players,remMins:before.remMins,replaced,totalLabel:"choose below"};
+  hostNote(compareHTML(before,after)
+    +`<p>Budget: keep the original total, or rescale per person? Checked shopping items are kept either way.</p>`
+    +`<div class="controls"><button class="btn dark" id="keepBudget">Keep $${before.total.toFixed(2)} total</button>`
+    +`<button class="btn" id="rescaleBudget">Rescale to $${rescaled.toFixed(2)} (${plan.p.players} × $${plan.p.budget}) ✓</button></div>`+santaWarn);
+  wireUndo();
+  const finish=(total,mode,label)=>{
+    applyBudget(total,mode);render();showHost();
+    hostNote(compareHTML(before,{...after,totalLabel:"$"+plan.total.toFixed(2)})
+      +`<p>${label}</p>`+santaWarn);wireUndo();
+  };
+  $("keepBudget").addEventListener("click",()=>finish(before.total,"keepTotal",`Kept the original $${before.total.toFixed(2)} total — more snacks per person.`));
+  $("rescaleBudget").addEventListener("click",()=>finish(rescaled,"perPerson",`Rescaled to ${plan.p.players} × $${plan.p.budget} = $${rescaled.toFixed(2)}.`));
 });
 $("emTime").addEventListener("click",()=>{
-  replanRemaining(90,`⏰ <b>90 minutes left.</b> Remaining blocks rescaled to fit exactly; the finale survives, the fluff doesn't.`);
+  undoSnap=snapshot();const before=beforeState();
+  const replaced=replanRemaining(90);
+  hostNote(compareHTML(before,{players:plan.p.players,remMins:90,replaced,totalLabel:"$"+plan.total.toFixed(2)})
+    +`<p>⏰ Remaining blocks rescaled to fit exactly 90 minutes; budget unchanged at $${plan.total.toFixed(2)}.</p>`);
+  wireUndo();
 });
 $("emBoring").addEventListener("click",()=>{
   const b=plan.blocks[host.idx];
-  if(b&&b.cands&&b.cands.length>1){b.pick=(b.pick+1)%b.cands.length;render();showHost();
-    hostNote(`🥱 Swapped to <b>${b.cands[b.pick]}</b> — next-best fit for this group. Timer kept.`);}
+  if(b&&b.cands&&b.cands.length>1){undoSnap=snapshot();const before=beforeState();
+    b.pick=(b.pick+1)%b.cands.length;render();showHost();
+    hostNote(compareHTML(before,{players:plan.p.players,remMins:before.remMins,replaced:1,totalLabel:"$"+plan.total.toFixed(2)})
+      +`<p>🥱 Swapped to <b>${b.cands[b.pick]}</b> — next-best fit for this group. Timer kept.</p>`);
+    wireUndo();}
   else hostNote("🥱 No alternate game for this block — hit Next block to move on.");
 });
 
 /* ---------- Share / calendar / invite ---------- */
+function serializePlan(){
+  /* Current adjusted plan — Secret Santa pairings deliberately excluded. */
+  return {v:2,input:$("input").value,p:plan.p,totalMins:plan.totalMins,total:plan.total,
+    budgetMode:plan.budgetMode,split:plan.split,shop,
+    blocks:plan.blocks.map(b=>({kind:b.kind,label:b.label,mins:b.mins,done:b.done,cands:b.cands||null,pick:b.pick||0})),
+    hostIdx:host.idx};
+}
+function b64urlEncode(str){return btoa(unescape(encodeURIComponent(str))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+function b64urlDecode(str){str=str.replace(/-/g,"+").replace(/_/g,"/");while(str.length%4)str+="=";return decodeURIComponent(escape(atob(str)));}
 $("shareBtn").addEventListener("click",e=>{
-  const url=location.origin+location.pathname+"#p="+encodeURIComponent($("input").value);
-  navigator.clipboard.writeText(url);e.target.textContent="Link copied ✓";
+  if(!plan)makePlan();
+  const url=location.origin+location.pathname+"#s="+b64urlEncode(JSON.stringify(serializePlan()));
+  navigator.clipboard.writeText(url);e.target.textContent="Link copied ✓ (current plan)";
 });
 $("icsBtn").addEventListener("click",()=>{
   const p=plan.p,now=new Date();let year=now.getFullYear();
@@ -424,7 +544,19 @@ $("icsBtn").addEventListener("click",()=>{
 });
 $("copyInvite").addEventListener("click",e=>{
   navigator.clipboard.writeText($("invite").innerText);e.target.textContent="Copied ✓";});
-if(location.hash.startsWith("#p=")){
+if(location.hash.startsWith("#s=")){
+  try{
+    const d=JSON.parse(b64urlDecode(location.hash.slice(3)));
+    if(d&&d.v===2&&d.p&&Array.isArray(d.blocks)){
+      $("input").value=d.input||"";parsed=d.p;overrides={};
+      plan={p:d.p,totalMins:d.totalMins,blocks:d.blocks,total:d.total,budgetMode:d.budgetMode||"perPerson",
+        split:d.split||budgetSplit(d.total),trace:["✓ Loaded shared plan (current adjusted state, no Secret Santa pairings included)"]};
+      shop=d.shop||[];host.idx=Math.min(d.hostIdx||0,Math.max(0,d.blocks.length-1));
+      draw=d.p.names&&d.p.names.length>=2?drawPairs(d.p.names):{};revealed=new Set();
+      render();$("console").style.display="block";
+    }
+  }catch(e){}
+}else if(location.hash.startsWith("#p=")){
   try{$("input").value=decodeURIComponent(location.hash.slice(3));parsed=parseInput($("input").value);}catch(e){}
 }
 syncChips();
